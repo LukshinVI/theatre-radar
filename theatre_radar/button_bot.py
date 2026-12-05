@@ -202,8 +202,8 @@ class ButtonBot:
         elapsed = "\nДата прошла; статус продаж неизвестен." if sale.opens_at <= now else ""
         reminder_buttons = []
         if self.calendar_remind and sale.opens_at > now:
-            active = rem.active(self.store, self.calendar_owner, sale.id, sale.revision)
-            if active or rem.can_enable(self.store, self.calendar_owner, sale, now):
+            active = rem.active(self.store, str(self.owner), sale.id, sale.revision, calendar_owner=self.calendar_owner)
+            if active or rem.can_enable(self.store, str(self.owner), sale, now, calendar_owner=self.calendar_owner):
                 reminder_buttons = [("Отключить напоминания" if active else "Включить напоминания",
                                      ["sale_remind", sale.id, sale.revision])]
         edit_buttons = [("Исправить", ["sale_edit", sale.id, sale.revision]),
@@ -269,8 +269,9 @@ class ButtonBot:
                                 [("Календарь продаж", ["sales", 0]), ("Главное меню", ["menu"])])
         sale = cal.get(self.store, owner, *args)
         if cmd == "sale_remind":
-            rem.set_enabled(self.store, owner, sale.id, sale.revision,
-                            not rem.active(self.store, owner, sale.id, sale.revision), now)
+            rem.set_enabled(self.store, str(self.owner), sale.id, sale.revision,
+                            not rem.active(self.store, str(self.owner), sale.id, sale.revision,
+                                           calendar_owner=owner), now, calendar_owner=owner)
             return self._sale_detail(now, sale)
         if cmd == "sale_view":
             return self._sale_detail(now, sale)

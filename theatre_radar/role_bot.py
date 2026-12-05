@@ -34,13 +34,14 @@ LABELS = {
 
 class RoleBot(ButtonBot):
     def __init__(self, store, targets, *, admin, recipient, actor):
-        if (any(type(x) is not int or not 1 <= x < 2**63 for x in (admin,recipient,actor))
+        if (any(type(x) is not int or not 1 <= x < 2**63 for x in (admin,actor))
+                or (recipient is not None and (type(recipient) is not int or not 1 <= recipient < 2**63))
                 or admin == recipient or actor not in (admin,recipient)):
             raise ValueError("invalid role identities")
         super().__init__(store, targets, actor)
         self.admin_id = admin
         self.admin = actor == admin
-        self.recipient = str(recipient)
+        self.recipient = str(recipient) if recipient is not None else None
         # One recipient in this private demo. Calendar and reminder rows
         # share that namespace; only the admin can mutate announcements.
         self.calendar_owner = self.recipient
@@ -123,3 +124,69 @@ class RoleBot(ButtonBot):
             if panel is not None and not self.admin:
                 activity.record(self.store, self.recipient, now, "interaction")
             return panel
+
+class EnrolledBot(RoleBot):
+    """A fresh handler bound to current enrollment; no cached membership."""
+    def __init__(self, policy, targets, actor):
+        self.policy = policy
+        super().__init__(policy.store, targets, admin=policy.admin,
+                         recipient=policy.state().recipient, actor=actor)
+        self.calendar_owner = policy.calendar_owner
+
+    def _menu(self, now):
+        if not self.admin:
+            return super()._menu(now)
+        choices = [("👤 Управление доступом", ["access"]),
+                   ("📅 Управление календарём", ["sales", 0])]
+        if self.recipient is not None:
+            choices += [("📋 Подписки пользователя", ["inspect", 0]),
+                        ("📜 Журнал действий", ["activity"]),
+                        ("🔔 Состояние напоминаний", ["reminder_status"])]
+        choices += [("📊 Состояние сервиса", ["status"]),
+                    ("🧪 Демонстрация", ["ticket_demo"])]
+        return self._render(now, "Theatre Radar · Администратор\nМониторинг билетов отключён.", choices)
+
+    def _access(self, now):
+        state = self.policy.state()
+        back = [("Главное меню", ["menu"])]
+        if state.recipient is not None:
+            return self._render(now, "Пользователь подключён.",
+                                [("Отозвать доступ", ["access_confirm", state.revision])]+back)
+        active = state.invitation_expires is not None and state.invitation_expires > now
+        choices = [("Создать новое приглашение" if active else "Создать приглашение",
+                    ["access_issue", state.revision])]
+        if active:
+            choices.append(("Отменить приглашение", ["access_revoke", state.revision]))
+        return self._render(now, "Пользователь не подключён.", choices+back)
+
+    def _action(self, now, action, draft):
+        cmd, *args = action
+        state = self.policy.state()
+        if not self.admin and state.recipient != self.owner:
+            raise ValueError("access revoked")
+        if cmd.startswith("access"):
+            if not self.admin:
+                raise ValueError("role denied")
+            if cmd == "access":
+                return self._access(now)
+            if cmd == "access_issue":
+                code = self.policy.issue(self.owner, args[0], now)
+                return self._render(now, "Передайте код лично. Действует 30 минут.\n/join "+code,
+                                    [("Управление доступом", ["access"]), ("Главное меню", ["menu"])])
+            if cmd == "access_confirm" and args[0] == state.revision and state.recipient is not None:
+                return self._render(now, "Отозвать доступ и отключить напоминания?",
+                                    [("Подтвердить отзыв", ["access_revoke", state.revision]),
+                                     ("Отмена", ["access"])])
+            if cmd == "access_revoke":
+                self.policy.revoke(self.owner, args[0])
+                return self._access(now)
+            raise ValueError("invalid access action")
+        if self.admin and state.recipient is None and cmd in ("inspect","inspect_sub","activity","reminder_status"):
+            raise ValueError("no enrolled recipient")
+        return super()._action(now, action, draft)
+
+    def handle(self, update, now):
+        with self.store.transaction():
+            if not self.admin and self.policy.state().recipient != self.owner:
+                return None
+            return super().handle(update, now)

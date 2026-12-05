@@ -158,9 +158,20 @@ class Telegram:
         except (OSError, TimeoutError):
             return None
 
+    def _allowed(self, owner):
+        return _integer(owner, 1) and owner in self.bots
+
+    def _dispatch(self, item, now):
+        projected = next((p for owner in self.bots if (p := project(item, owner)) is not None), None)
+        if projected is None:
+            return None
+        update, callback_id = projected
+        handler = self.bots[update.sender]
+        return handler.owner, callback_id, handler.handle(update, now)
+
     def send(self, panel: Panel, *, owner=None) -> Result:
         owner = self.bot.owner if owner is None else owner
-        if not _integer(owner, 1) or owner not in self.bots:
+        if not self._allowed(owner):
             raise ValueError("recipient not authorized")
         reply = self._call("sendMessage", panel_request(owner, panel))
         return classify_send(reply, owner)
@@ -195,22 +206,16 @@ class Telegram:
             return offset, (Result(Outcome.UNCERTAIN),)
         results = []
         for item, identity in zip(raw, ids):
-            projected = next((p for owner in self.bots if (p := project(item, owner)) is not None), None)
-            if projected is None:
-                offset = identity+1
-                if checkpoint is not None:
-                    with self.bot.store.transaction():
-                        checkpoint(offset)
-                continue
-            update, callback_id = projected
-            handler = self.bots[update.sender]
             offset = identity+1
             if checkpoint is None:
-                panel = handler.handle(update, now)
+                dispatched = self._dispatch(item, now)
             else:
                 with self.bot.store.transaction():
-                    panel = handler.handle(update, now)
+                    dispatched = self._dispatch(item, now)
                     checkpoint(offset)
+            if dispatched is None:
+                continue
+            owner, callback_id, panel = dispatched
             if callback_id is not None:
                 ack = self._call("answerCallbackQuery", {"callback_query_id": callback_id})
                 answer = _document(ack)
@@ -219,7 +224,7 @@ class Telegram:
                     results.append(Result(Outcome.UNCERTAIN))
                     break
             if panel is not None:
-                result = self.send(panel, owner=handler.owner)
+                result = self.send(panel, owner=owner)
                 results.append(result)
                 if result.outcome != Outcome.DELIVERED:
                     break

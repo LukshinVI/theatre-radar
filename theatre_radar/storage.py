@@ -14,7 +14,7 @@ from theatre_radar.sales_calendar import CALENDAR_SCHEMA
 from theatre_radar.sales_reminders import REMINDER_SCHEMA
 from theatre_radar.matching import TicketFilter
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 MAX_OWNER_SUBSCRIPTIONS = 100
 SCHEMA = (
     """CREATE TABLE subscriptions (
@@ -130,7 +130,7 @@ class Store:
     """Single-writer connection; short immediate transactions, WAL for disk files.
 
     Caller must authenticate owner identity before invoking these methods.
-    Explicit v1-v10 to v11 migration; no schema downgrade or network side effects.
+    Explicit v1-v11 to v12 migration; no schema downgrade or network side effects.
     """
     def __init__(self, path: str | Path):
         self.db = sqlite3.connect(path, timeout=5, isolation_level=None)
@@ -176,6 +176,19 @@ class Store:
                     from theatre_radar.enrollment import ENROLLMENT_SCHEMA
                     for sql in ENROLLMENT_SCHEMA:
                         self.db.execute(sql)
+                if version in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11):
+                    from theatre_radar.sales_reminders import SHARED_REMINDER_SCHEMA
+                    self.db.execute(SHARED_REMINDER_SCHEMA)
+                    self.db.execute("""INSERT INTO sale_reminders_new
+                        SELECT owner,owner,sale_id,revision,minutes,phase,attempts FROM sale_reminders""")
+                    self.db.execute("DROP TABLE sale_reminders")
+                    self.db.execute("ALTER TABLE sale_reminders_new RENAME TO sale_reminders")
+                    self.db.execute("""CREATE TABLE enrollment_runtime (
+                        singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                        cursor INTEGER, cursor_at TEXT,
+                        phase TEXT NOT NULL CHECK(phase IN ('ready','inflight','held')),
+                        not_before TEXT,
+                        FOREIGN KEY(singleton) REFERENCES demo_enrollment(singleton))""")
                     self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 elif version != SCHEMA_VERSION:
                     raise RuntimeError("unsupported schema version")
