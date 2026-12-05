@@ -6,8 +6,10 @@
 - [ ] Confirm source contracts, freshness and sold-out semantics.
 
 ## Prototype
-- [ ] Consolidate and import the diagnostic prototype.
-- [ ] Add automated tests and CI.
+- [x] Consolidate and import the inventory contract and in-memory state machine.
+- [ ] Import and harden connectivity diagnostics.
+- [x] Add offline unit tests and CI configuration.
+- [ ] Verify first remote CI run.
 - [ ] Implement and test seat adjacency.
 - [ ] Build a local provider emulator.
 - [ ] Implement catalog discovery and subscription filters.

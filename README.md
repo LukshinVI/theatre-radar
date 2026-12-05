@@ -52,7 +52,13 @@ For an initial HTTP-only deployment: below 50 millicores average CPU, up to 256 
 
 ## Testing and verification
 
-The repository is being initialized. Earlier local research prototypes have not yet been imported; CI and reproducible test results are pending. Production readiness requires verified live inventory, permitted access, target-host resource measurements and recovery tests.
+The consolidated inventory contract and in-memory state machine are implemented in [`theatre_radar/inventory.py`](theatre_radar/inventory.py). Run the offline suite with Python 3.10 or later:
+
+```bash
+python -m unittest discover -v
+```
+
+The initial consolidated suite passed 12 test methods locally, including parameterized subtests. See [inventory contract and limitations](docs/inventory-contract.md). CI is configured; its first result is pending. Live adapters, geometry, persistent state and notifications are not yet implemented. Production readiness requires verified live inventory, permitted access, target-host resource measurements and recovery tests.
 
 ## License
 
