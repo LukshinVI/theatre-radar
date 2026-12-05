@@ -3,7 +3,7 @@
 The identities must be configured by a trusted caller. This is not a
 multi-recipient Telegram runner or enrollment mechanism.
 """
-from theatre_radar import activity, subscription_filters as extra
+from theatre_radar import activity, reminder_history, subscription_filters as extra
 from theatre_radar.bot_commands import _line
 from theatre_radar.button_bot import ButtonBot, PAGE
 from theatre_radar.storage import Conflict
@@ -141,7 +141,8 @@ class EnrolledBot(RoleBot):
         if self.recipient is not None:
             choices += [("📋 Подписки пользователя", ["inspect", 0]),
                         ("📜 Журнал действий", ["activity"]),
-                        ("🔔 Состояние напоминаний", ["reminder_status"])]
+                        ("🔔 Состояние напоминаний", ["reminder_status"]),
+                        ("🔔 История уведомлений", ["history"])]
         choices += [("📊 Состояние сервиса", ["status"]),
                     ("🧪 Демонстрация", ["ticket_demo"])]
         return self._render(now, "Theatre Radar · Администратор\nМониторинг билетов отключён.", choices)
@@ -181,8 +182,21 @@ class EnrolledBot(RoleBot):
                 self.policy.revoke(self.owner, args[0])
                 return self._access(now)
             raise ValueError("invalid access action")
-        if self.admin and state.recipient is None and cmd in ("inspect","inspect_sub","activity","reminder_status"):
-            raise ValueError("no enrolled recipient")
+        if cmd in ("inspect","inspect_sub","activity","reminder_status","history") and self.admin:
+            if state.recipient is None or str(state.recipient) != self.recipient:
+                raise ValueError("no current enrolled recipient")
+        if cmd == "history":
+            if not self.admin:
+                raise ValueError("role denied")
+            labels = {"delivered":"Принято Telegram", "rate_limited":"Ограничение частоты",
+                      "rejected":"Отклонено", "uncertain":"Неизвестный результат"}
+            rows = reminder_history.recent(self.store, self.recipient)
+            lines = [f"{stamp[:16].replace('T',' ')} UTC · {label}\n"
+                     f"Открытие {opens[:16].replace('T',' ')} МСК · за {minutes} мин. · {labels[outcome]}"
+                     for stamp,label,opens,minutes,outcome in rows]
+            return self._render(now, "История напоминаний · последние 10 попыток\n"
+                                "Принято Telegram не означает прочтение.\n"+("\n\n".join(lines) or "Нет записей."),
+                                [("Главное меню", ["menu"])])
         return super()._action(now, action, draft)
 
     def handle(self, update, now):

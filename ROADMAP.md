@@ -72,7 +72,8 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [x] Add fixed two-role protocol routing and shared persistent runtime (#42).
 - [x] Add offline single-recipient invitation and revocation policy (#44).
 - [x] Integrate offline enrolled role runner and stable shared calendar (#46).
-- [ ] Integrate role launcher and historical delivery outcomes (#39).
+- [x] Add bounded reminder delivery history and enrolled demo launcher (#48, #49).
+- [ ] Verify final enrolled demo acceptance and deployment (#39, #38).
 - [ ] Verify target-host limits and actual Telegram-only smoke after explicit approval.
 - [ ] Add verified operator recovery for the private demo.
 - [ ] Integrate authenticated Telegram transport and user-facing notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
