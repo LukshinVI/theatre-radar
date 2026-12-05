@@ -71,3 +71,5 @@ the above gates. NO-GO for ticket provider polling, real inventory alerts,
 unattended production deployment or claims of production readiness.
 Full sustained integrated resource measurements, actual Telegram acceptance
 and administrative recovery are separate outstanding checks.
+
+See [integrated private demo acceptance](demo-acceptance.md) for the accelerated disk-backed synthetic profile. Actual host and live Telegram checks remain open.
