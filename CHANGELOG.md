@@ -43,3 +43,5 @@
 - Add offline UBS event-summary decoder with synthetic contract regressions; keep seat-level inventory and access gates open.
 
 - Extend offline UBS summary validation for the observed positive aggregate status; reject inconsistent flags/counts without inferring seat-level inventory.
+
+- Add offline UBS flat-scheme research decoder with category reconciliation and special-seat flags; retain raw prices and fail-closed production gates.

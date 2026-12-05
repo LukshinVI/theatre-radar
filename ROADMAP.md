@@ -4,6 +4,7 @@
 - [x] Initialize repository and project documentation.
 - [x] Record public source discovery and documented integration paths.
 - [x] Observe and decode a real provider event-summary schema offline (sold-out and available cases).
+- [x] Observe a flat real seat scheme and reconcile aggregate price-category counts; add offline research decoder.
 - [ ] Verify permitted source access and real inventory.
 - [ ] Confirm source contracts, freshness and sold-out semantics.
 
