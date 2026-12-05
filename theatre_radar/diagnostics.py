@@ -5,6 +5,7 @@ import socket
 import ssl
 import time
 from datetime import datetime, timezone
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -46,7 +47,7 @@ def probe(source: str, *, opener=None) -> dict:
         if retry and retry.isascii() and retry.isdecimal() and len(retry) <= 10:
             report['retry_after_seconds'] = int(retry)
         exc.close()
-    except (URLError, OSError) as exc:
+    except (URLError, OSError, HTTPException) as exc:
         reason = exc.reason if isinstance(exc, URLError) else exc
         category = ('DNS_ERROR' if isinstance(reason, socket.gaierror)
                     else 'TLS_ERROR' if isinstance(reason, ssl.SSLError)

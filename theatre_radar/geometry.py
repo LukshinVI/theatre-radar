@@ -53,7 +53,8 @@ class Graph:
 
 
 def build_graph(layout: Layout) -> Graph | None:
-    if layout.complete is not True or not layout.seats or len(layout.key) != 3:
+    if (layout.complete is not True or not layout.seats
+            or not isinstance(layout.key, tuple) or len(layout.key) != 3):
         return None
     if any(not isinstance(k, str) or not k.strip() for k in layout.key):
         return None
@@ -68,14 +69,29 @@ def build_graph(layout: Layout) -> Graph | None:
         by_id[p.id] = p
         rows.setdefault((p.sector, p.row), []).append(p)
     edges: list[Edge] = []
+    if layout.ordered is True and any(
+        len({p.order for p in row}) != len(row) for row in rows.values()
+    ):
+        return None
     if layout.explicit_edges is not None:
         seen: set[tuple[str, str]] = set()
-        for a, b in layout.explicit_edges:
+        degree: dict[str, int] = {}
+        for edge in layout.explicit_edges:
+            if (not isinstance(edge, tuple) or len(edge) != 2
+                    or not all(isinstance(v, str) for v in edge)):
+                return None
+            a, b = edge
             if a == b or a not in by_id or b not in by_id:
                 return None
             p, q = by_id[a], by_id[b]
             if (p.sector, p.row, p.segment) != (q.sector, q.row, q.segment):
                 return None
+            if layout.ordered is True and abs(p.order - q.order) != 1:
+                return None
+            for seat in (a, b):
+                degree[seat] = degree.get(seat, 0) + 1
+                if degree[seat] > 2:
+                    return None
             pair = tuple(sorted((a, b)))
             if pair in seen:
                 return None
@@ -87,8 +103,6 @@ def build_graph(layout: Layout) -> Graph | None:
             return None
         for row in rows.values():
             row.sort(key=lambda p: p.order)
-            if len({p.order for p in row}) != len(row):
-                return None
             for p, q in zip(row, row[1:]):
                 distance = hypot(q.x - p.x, q.y - p.y)
                 if (q.order == p.order + 1 and p.segment == q.segment

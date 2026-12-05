@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from theatre_radar.geometry import Graph
+from theatre_radar.geometry import Confidence, Graph
 from theatre_radar.inventory import Observation, Status, validate
 
 
@@ -31,6 +31,7 @@ class Options:
     status: Status
     groups: tuple[tuple[str, ...], ...] = ()
     reason: str = ""
+    adjacency_confidence: tuple[Confidence, ...] = ()
 
 
 def find_options(observation: Observation, key: tuple[str, str],
@@ -44,7 +45,7 @@ def find_options(observation: Observation, key: tuple[str, str],
     revision = observation.layout_revision
     layout_key = (*key, revision)
     bound = revision is not None and graph is not None and graph.key == layout_key
-    if bound and not result.free <= graph.ids:
+    if bound and not {s.id for s in snapshot.seats} <= graph.ids:
         bound = False
     sector_by_seat = dict(graph.sectors) if bound and filters.sectors is not None else {}
     if filters.sectors is not None and (
@@ -63,9 +64,11 @@ def find_options(observation: Observation, key: tuple[str, str],
             return Options(Status.AVAILABLE, reason="layout_unverified")
         edges = graph.available_pairs(layout_key, eligible,
                                      confirmed_only=filters.adjacency == "confirmed")
-        groups = tuple(sorted({tuple(sorted((e.left, e.right))) for e in edges}))
+        pairs = {tuple(sorted((e.left, e.right))): e.confidence for e in edges}
+        groups = tuple(sorted(pairs))
         return Options(Status.AVAILABLE, groups,
-                       "" if groups else "no_matching_pair")
+                       "" if groups else "no_matching_pair",
+                       tuple(pairs[group] for group in groups))
     ordered = tuple(sorted(eligible, key=lambda s: (prices[s] is None, prices[s] or 0, s)))
     if len(ordered) < filters.quantity:
         return Options(Status.AVAILABLE, reason="insufficient_matching_seats")

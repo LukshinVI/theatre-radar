@@ -2,7 +2,7 @@
 
 The graph consumes a complete normalized layout scoped to a source, performance and layout revision. It never uses printed seat numbers to infer adjacency.
 
-- Confirmed: explicit provider adjacency, after the adapter has verified its meaning and scope. Edges between rows, sectors or segments are rejected.
+- Confirmed: explicit provider adjacency, after the adapter has verified its meaning and scope. Edges between rows, sectors or segments are rejected, as are degrees above two and edges that skip a verified physical row position.
 - Inferred: successive physical row positions in the same segment, with distance between 0.6 and 1.4 times the verified seat pitch. This is a conservative heuristic, not proof.
 - Unknown: incomplete layout, missing physical order or pitch, or incompatible layout revision. No confirmed pairs are emitted.
 

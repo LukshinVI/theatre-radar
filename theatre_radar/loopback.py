@@ -20,6 +20,9 @@ def fetch(port: int, key: tuple[str, str], received_at: datetime, *,
                 return decode(WireResponse(200), *key, received_at)
             if response.getheader("Content-Encoding", "identity").lower() != "identity":
                 return decode(WireResponse(200), *key, received_at)
+            lengths = response.headers.get_all("Content-Length", [])
+            if len(lengths) > 1 or (lengths and response.getheader("Transfer-Encoding")):
+                return decode(WireResponse(200), *key, received_at)
             body = response.read(MAX_BYTES + 1)
             length = response.getheader("Content-Length")
             if length is not None and (

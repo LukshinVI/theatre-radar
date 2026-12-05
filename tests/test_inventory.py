@@ -95,3 +95,32 @@ class InventoryTests(unittest.TestCase):
                             empty_means_sold_out=False), stamp)
         self.assertEqual(state.health, Status.UNKNOWN)
         self.assertEqual(state.last_good.free, {'a'})
+
+    def test_expired_or_unhealthy_inventory_not_current(self):
+        state = State('mock', 'p')
+        state.apply(self.snapshot, self.now)
+        self.assertEqual(state.current(self.now).status, Status.AVAILABLE)
+        self.assertEqual(state.current(self.now + timedelta(minutes=6)).status, Status.UNKNOWN)
+        stamp = self.now + timedelta(seconds=1)
+        state.apply(replace(self.snapshot, observed_at=stamp, failure=Status.ERROR), stamp)
+        self.assertEqual(state.current(stamp).status, Status.ERROR)
+        self.assertEqual(state.current(stamp).free, frozenset())
+        self.assertEqual(state.last_good.free, {'a'})
+
+    def test_malformed_normalized_input(self):
+        for changes in ({'observed_at': None}, {'seats': None}, {'seats': (None,)}):
+            with self.subTest(changes=changes):
+                self.assertEqual(self.check(**changes).status, Status.UNKNOWN)
+
+    def test_dst_fold_uses_absolute_time(self):
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo('Europe/Amsterdam')
+        before = datetime(2026, 10, 25, 2, 30, tzinfo=tz, fold=0)
+        after = before.replace(fold=1)
+        result = validate(replace(self.snapshot, observed_at=before), 'mock', 'p',
+                          after, timedelta(minutes=5))
+        self.assertEqual(result.status, Status.UNKNOWN)
+        state = State('mock', 'p')
+        state.apply(replace(self.snapshot, observed_at=before), before)
+        state.apply(replace(self.snapshot, observed_at=after, seats=()), after)
+        self.assertEqual(state.health, Status.SOLD_OUT)

@@ -77,3 +77,16 @@ class GeometryTests(unittest.TestCase):
             seats = tuple(Position(str(i), 'stalls', str(i//50), i%50, 10*(i%50), 10*(i//50))
                           for i in range(count))
             self.assertEqual(len(self.pairs(replace(self.layout, seats=seats))), count-count//50)
+
+    def test_explicit_edge_cannot_skip_verified_position(self):
+        self.assertIsNone(build_graph(replace(self.layout, explicit_edges=(('1', '5'),))))
+
+    def test_malformed_edge_and_key(self):
+        for edges in ((('1',),), (([], '3'),), ('13',)):
+            with self.subTest(edges=edges):
+                self.assertIsNone(build_graph(replace(self.layout, explicit_edges=edges)))
+        self.assertIsNone(build_graph(replace(self.layout, key='abc')))
+
+    def test_explicit_degree_cannot_exceed_two(self):
+        self.assertIsNone(build_graph(replace(self.layout, ordered=False,
+            explicit_edges=(('1', '3'), ('1', '5'), ('1', '6')))))

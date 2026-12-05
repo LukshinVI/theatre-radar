@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from theatre_radar.catalog import Credit, Performance, Production, Subscription, monitoring_plan
 from theatre_radar.emulator import Emulator, MAX_BYTES, WireResponse, decode
-from theatre_radar.geometry import Layout, Position, build_graph
+from theatre_radar.geometry import Confidence, Layout, Position, build_graph
 from theatre_radar.inventory import State, Status, validate
 from theatre_radar.matching import TicketFilter, find_options
 
@@ -122,3 +122,19 @@ class ProviderFlowTests(unittest.TestCase):
                      {"max_price_kopecks": True}, {"adjacency": "unknown"}):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 TicketFilter(**args)
+
+    def test_pair_confidence_survives_filtering(self):
+        obs = decode(self.wire(), *self.key, self.now)
+        for explicit, expected in ((True, Confidence.CONFIRMED), (False, Confidence.INFERRED)):
+            result = find_options(obs, self.key, TicketFilter(2, adjacency="inferred"),
+                                  self.now, graph=self.graph(explicit))
+            self.assertEqual(result.adjacency_confidence, (expected,))
+
+    def test_unknown_occupied_seat_invalidates_layout_binding(self):
+        obs = decode(self.wire(seats=[{"id": "1", "status": "free", "price_kopecks": 100},
+                                      {"id": "3", "status": "free", "price_kopecks": 100},
+                                      {"id": "other", "status": "sold", "price_kopecks": 100}]),
+                     *self.key, self.now)
+        result = find_options(obs, self.key, TicketFilter(2, adjacency="confirmed"),
+                              self.now, graph=self.graph())
+        self.assertEqual(result.reason, "layout_unverified")

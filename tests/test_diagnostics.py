@@ -62,3 +62,12 @@ class DiagnosticTests(unittest.TestCase):
                 self.assertEqual(result["transport"], expected)
                 self.assertEqual(result["inventory"], "UNKNOWN")
                 self.assertNotIn("private", str(result))
+
+    def test_truncated_response_is_classified(self):
+        from http.client import IncompleteRead
+        opener = Mock()
+        opener.open.side_effect = IncompleteRead(b"private")
+        result = probe("lenkom", opener=opener)
+        self.assertEqual(result["transport"], "ERROR")
+        self.assertEqual(result["inventory"], "UNKNOWN")
+        self.assertNotIn("private", str(result))

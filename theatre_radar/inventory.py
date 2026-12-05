@@ -1,6 +1,6 @@
 """Provider-neutral inventory contract; no live provider mapping is implied."""
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 
 
@@ -51,11 +51,14 @@ def validate(snapshot: Snapshot, source: str, performance: str,
     def unknown(reason: str) -> Result:
         return Result(Status.UNKNOWN, reason=reason)
 
-    if (snapshot.source, snapshot.performance_id) != (source, performance):
+    if not all(isinstance(v, str) and v.strip() for v in (source, performance)) or (
+        snapshot.source, snapshot.performance_id
+    ) != (source, performance):
         return unknown('identity')
-    if snapshot.observed_at.utcoffset() is None or now.utcoffset() is None:
+    if (not isinstance(snapshot.observed_at, datetime) or not isinstance(now, datetime)
+            or snapshot.observed_at.utcoffset() is None or now.utcoffset() is None):
         return unknown('timezone')
-    if not timedelta(0) <= now - snapshot.observed_at <= max_age:
+    if not timedelta(0) <= now.astimezone(timezone.utc) - snapshot.observed_at.astimezone(timezone.utc) <= max_age:
         return unknown('freshness')
     if snapshot.failure is not None:
         if isinstance(snapshot.failure, Status) and snapshot.failure in {
@@ -68,8 +71,10 @@ def validate(snapshot: Snapshot, source: str, performance: str,
         return unknown('incomplete')
     ids: set[str] = set()
     free: set[str] = set()
+    if not isinstance(snapshot.seats, tuple):
+        return unknown('seat_contract')
     for seat in snapshot.seats:
-        if (not isinstance(seat.id, str) or not seat.id.strip()
+        if (not isinstance(seat, Seat) or not isinstance(seat.id, str) or not seat.id.strip()
                 or seat.id in ids or seat.status not in ('free', 'locked', 'sold')):
             return unknown('seat_contract')
         price = seat.price_kopecks
@@ -100,7 +105,7 @@ class State:
         result = validate(snapshot, self.source, self.performance_id, now, max_age)
         if result.reason in {'identity', 'timezone', 'freshness'}:
             return frozenset()
-        observed = snapshot.observed_at
+        observed = snapshot.observed_at.astimezone(timezone.utc)
         if self.last_observed_at is not None and observed <= self.last_observed_at:
             return frozenset()
         self.last_observed_at = observed
@@ -111,3 +116,12 @@ class State:
         self.last_good = result
         self.last_good_at = observed
         return result.free - old
+
+    def current(self, now: datetime, max_age: timedelta = timedelta(minutes=5)) -> Result:
+        """Never present historical inventory as current after failure or expiry."""
+        if self.health not in {Status.AVAILABLE, Status.SOLD_OUT}:
+            return Result(self.health, reason='source_not_healthy')
+        if (self.last_good is None or self.last_good_at is None or now.utcoffset() is None
+                or not timedelta(0) <= now.astimezone(timezone.utc) - self.last_good_at <= max_age):
+            return Result(Status.UNKNOWN, reason='freshness')
+        return self.last_good

@@ -92,3 +92,22 @@ class CatalogTests(unittest.TestCase):
         expected = {p.key: frozenset(s.id for s in subs
                     if s.matches(by_id[p.production_id], p, self.now)) for p in shows}
         self.assertEqual(monitoring_plan(productions, shows, subs, self.now), expected)
+
+    def test_invalid_selector_and_weekday_types(self):
+        for args in ({"theatre_id": " "}, {"theatre_id": "t1", "production_id": ""},
+                     {"theatre_id": "t1", "weekdays": frozenset({True})}):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                Subscription("s", **args)
+
+    def test_dst_fold_is_future_and_conflicting_duplicate(self):
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Europe/Amsterdam")
+        before = datetime(2026, 10, 25, 2, 30, tzinfo=tz, fold=0)
+        after = before.replace(fold=1)
+        sub = Subscription("s", theatre_id="t1", from_at=before, until_at=after)
+        self.assertFalse(sub.matches(self.p, replace(self.show, starts_at=after), before))
+        sub = Subscription("s", theatre_id="t1")
+        self.assertTrue(sub.matches(self.p, replace(self.show, starts_at=after), before))
+        with self.assertRaises(ValueError):
+            monitoring_plan((self.p,), (replace(self.show, starts_at=before),
+                            replace(self.show, starts_at=after)), (sub,), before)

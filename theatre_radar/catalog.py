@@ -1,6 +1,6 @@
 """Deterministic matching over normalized, provider-scoped catalog records."""
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 import unicodedata
 
 
@@ -71,17 +71,23 @@ class Subscription:
     enabled: bool = True
 
     def __post_init__(self):
-        if not any((self.production_id, self.theatre_id, self.work_id, self.person_id,
-                    self.genre, self.city)):
+        selectors = (self.production_id, self.theatre_id, self.work_id, self.person_id,
+                     self.genre, self.city)
+        if not isinstance(self.id, str) or not self.id.strip():
+            raise ValueError('invalid subscription identity')
+        if any(v is not None and (not isinstance(v, str) or not v.strip()) for v in selectors):
+            raise ValueError('invalid selector')
+        if not any(selectors):
             raise ValueError("subscription requires a catalog selector")
         if self.role and not self.person_id:
             raise ValueError("role requires person identity")
-        if self.weekdays is not None and not self.weekdays <= frozenset(range(7)):
+        if self.weekdays is not None and (not isinstance(self.weekdays, frozenset)
+                or any(type(day) is not int or not 0 <= day <= 6 for day in self.weekdays)):
             raise ValueError("invalid weekday")
         for value in (self.from_at, self.until_at):
             if value is not None and value.utcoffset() is None:
                 raise ValueError("date bounds must be timezone aware")
-        if self.from_at and self.until_at and self.from_at >= self.until_at:
+        if self.from_at and self.until_at and self.from_at.astimezone(timezone.utc) >= self.until_at.astimezone(timezone.utc):
             raise ValueError("invalid date window")
 
     def matches(self, production: Production, performance: Performance,
@@ -89,7 +95,7 @@ class Subscription:
         if not self.enabled or performance.production_id != production.id:
             return False
         start = performance.starts_at
-        if start.utcoffset() is None or now.utcoffset() is None or start <= now:
+        if start.utcoffset() is None or now.utcoffset() is None or start.astimezone(timezone.utc) <= now.astimezone(timezone.utc):
             return False
         for expected, actual in (
             (self.production_id, production.id), (self.theatre_id, production.theatre_id),
@@ -105,8 +111,8 @@ class Subscription:
             return False
         return (
             (self.weekdays is None or start.weekday() in self.weekdays)
-            and (self.from_at is None or start >= self.from_at)
-            and (self.until_at is None or start < self.until_at)
+            and (self.from_at is None or start.astimezone(timezone.utc) >= self.from_at.astimezone(timezone.utc))
+            and (self.until_at is None or start.astimezone(timezone.utc) < self.until_at.astimezone(timezone.utc))
         )
 
 
@@ -137,7 +143,10 @@ def monitoring_plan(productions: tuple[Production, ...],
     candidates_by_production: dict[str, tuple[Subscription, ...]] = {}
     for p in performances:
         if p.key in seen:
-            if seen[p.key] != p:
+            previous = seen[p.key]
+            if (previous != p or (previous.starts_at.utcoffset() is not None
+                    and p.starts_at.utcoffset() is not None
+                    and previous.starts_at.astimezone(timezone.utc) != p.starts_at.astimezone(timezone.utc))):
                 raise ValueError("conflicting performance identity")
             continue
         seen[p.key] = p
