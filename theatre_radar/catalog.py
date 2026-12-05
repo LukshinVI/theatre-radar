@@ -166,7 +166,7 @@ def monitoring_plan(productions: tuple[Production, ...],
             candidates_by_production[cache_key] = tuple(
                 sub for selector in selectors for sub in index.get(selector, ())
             )
-        matches = frozenset(s.id for s in candidates_by_production[production.id]
+        matches = frozenset(s.id for s in candidates_by_production[cache_key]
                             if s.matches(production, p, now))
         if matches:
             plan[p.key] = matches
