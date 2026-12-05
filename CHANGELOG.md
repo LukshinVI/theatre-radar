@@ -1,5 +1,8 @@
 # Changelog
 
 ## Unreleased
-- Public project documentation and engineering roadmap.
-- Research prototype import in progress; live inventory not verified.
+
+- Initialize public project documentation, architecture and engineering roadmap.
+- Establish MIT licensing, contribution guidelines and security policy.
+- Standardize repository-facing material on English.
+- Research prototype import, CI and live inventory validation remain pending.
