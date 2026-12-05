@@ -1,0 +1,170 @@
+"""Local SQLite state for trusted application inputs; no network or delivery."""
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+from datetime import datetime
+import json
+from pathlib import Path
+import sqlite3
+
+from theatre_radar.catalog import Subscription
+from theatre_radar.matching import TicketFilter
+
+SCHEMA_VERSION = 1
+MAX_OWNER_SUBSCRIPTIONS = 100
+SCHEMA = (
+    """CREATE TABLE subscriptions (
+        owner TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL,
+        deleted INTEGER NOT NULL CHECK(deleted IN (0,1)),
+        spec TEXT NOT NULL, PRIMARY KEY(owner,id))""",
+    """CREATE INDEX subscriptions_active ON subscriptions(owner,deleted)""",
+)
+
+
+def _identity(value):
+    if (not isinstance(value, str) or not 1 <= len(value) <= 128
+            or not value.strip() or not all(c.isprintable() for c in value)):
+        raise ValueError("invalid identity")
+    return value
+
+
+def _version(value):
+    if type(value) is not int or not 1 <= value < 2**63-1:
+        raise ValueError("invalid revision")
+    return value
+
+
+def _encode(selector: Subscription, tickets: TicketFilter) -> str:
+    if not isinstance(selector, Subscription) or not isinstance(tickets, TicketFilter):
+        raise ValueError("typed subscription required")
+    _identity(selector.id)
+    if type(selector.enabled) is not bool:
+        raise ValueError("invalid enabled flag")
+    for value in (selector.production_id, selector.theatre_id, selector.work_id,
+                  selector.person_id, selector.role, selector.genre, selector.city):
+        if value is not None:
+            _identity(value)
+    if tickets.sectors is not None:
+        if not isinstance(tickets.sectors, frozenset) or len(tickets.sectors) > 100:
+            raise ValueError("invalid sectors")
+        for value in tickets.sectors:
+            _identity(value)
+    if tickets.quantity > 100 or (tickets.max_price_kopecks is not None
+                                  and tickets.max_price_kopecks > 2**53-1):
+        raise ValueError("filter exceeds local bounds")
+    sub, ticket = asdict(selector), asdict(tickets)
+    for k in ("from_at", "until_at"):
+        if sub[k] is not None:
+            sub[k] = sub[k].isoformat()
+    for data, key in ((sub, "weekdays"), (ticket, "sectors")):
+        if data[key] is not None:
+            data[key] = sorted(data[key])
+    return json.dumps({"selector": sub, "tickets": ticket}, ensure_ascii=False,
+                      sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+@dataclass(frozen=True)
+class SavedSubscription:
+    owner: str
+    revision: int
+    selector: Subscription
+    tickets: TicketFilter
+
+
+def _decode(owner, revision, spec):
+    data = json.loads(spec)
+    sub, ticket = data["selector"], data["tickets"]
+    for k in ("from_at", "until_at"):
+        if sub[k] is not None:
+            sub[k] = datetime.fromisoformat(sub[k])
+    for data, key in ((sub, "weekdays"), (ticket, "sectors")):
+        if data[key] is not None:
+            data[key] = frozenset(data[key])
+    return SavedSubscription(owner, revision, Subscription(**sub), TicketFilter(**ticket))
+
+
+class Conflict(Exception):
+    """Missing, deleted, duplicate or stale owner-scoped object."""
+
+
+class Store:
+    """Single-writer connection; short immediate transactions, WAL for disk files.
+
+    Caller must authenticate owner identity before invoking these methods.
+    No schema downgrade, automatic migration or network side effects.
+    """
+    def __init__(self, path: str | Path):
+        self.db = sqlite3.connect(path, timeout=5, isolation_level=None)
+        try:
+            self.db.execute("PRAGMA busy_timeout=5000")
+            self.db.execute("PRAGMA foreign_keys=ON")
+            self.db.execute("PRAGMA journal_mode=WAL")
+            with self.transaction():
+                version = self.db.execute("PRAGMA user_version").fetchone()[0]
+                if version == 0:
+                    for sql in SCHEMA:
+                        self.db.execute(sql)
+                    self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+                elif version != SCHEMA_VERSION:
+                    raise RuntimeError("unsupported schema version")
+        except BaseException:
+            self.db.close()
+            raise
+
+    def close(self):
+        self.db.close()
+
+    @contextmanager
+    def transaction(self):
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            self.db.commit()
+        except BaseException:
+            self.db.rollback()
+            raise
+
+    def create(self, owner: str, selector: Subscription, tickets: TicketFilter) -> SavedSubscription:
+        owner = _identity(owner)
+        spec = _encode(selector, tickets)
+        with self.transaction():
+            count = self.db.execute(
+                "SELECT count(*) FROM subscriptions WHERE owner=? AND deleted=0", (owner,)
+            ).fetchone()[0]
+            if count >= MAX_OWNER_SUBSCRIPTIONS:
+                raise Conflict("subscription limit")
+            try:
+                self.db.execute("INSERT INTO subscriptions VALUES (?,?,1,0,?)",
+                                (owner, selector.id, spec))
+            except sqlite3.IntegrityError as exc:
+                raise Conflict("subscription already exists") from exc
+        return _decode(owner, 1, spec)
+
+    def list(self, owner: str) -> tuple[SavedSubscription, ...]:
+        owner = _identity(owner)
+        rows = self.db.execute(
+            "SELECT revision,spec FROM subscriptions WHERE owner=? AND deleted=0 ORDER BY id",
+            (owner,)).fetchall()
+        return tuple(_decode(owner, revision, spec) for revision, spec in rows)
+
+    def edit(self, owner: str, expected_revision: int, selector: Subscription,
+             tickets: TicketFilter) -> SavedSubscription:
+        owner, revision = _identity(owner), _version(expected_revision)
+        spec = _encode(selector, tickets)
+        with self.transaction():
+            cursor = self.db.execute(
+                """UPDATE subscriptions SET spec=?, revision=revision+1
+                   WHERE owner=? AND id=? AND revision=? AND deleted=0""",
+                (spec, owner, selector.id, revision))
+            if cursor.rowcount != 1:
+                raise Conflict("missing or stale subscription")
+        return _decode(owner, revision+1, spec)
+
+    def delete(self, owner: str, sub_id: str, expected_revision: int):
+        owner, sub_id, revision = _identity(owner), _identity(sub_id), _version(expected_revision)
+        with self.transaction():
+            cursor = self.db.execute(
+                """UPDATE subscriptions SET deleted=1, revision=revision+1, spec='{}'
+                   WHERE owner=? AND id=? AND revision=? AND deleted=0""",
+                (owner, sub_id, revision))
+            if cursor.rowcount != 1:
+                raise Conflict("missing or stale subscription")

@@ -1,0 +1,7 @@
+# Offline SQLite state
+
+The first persistent component stores independent, owner-scoped subscriptions and their typed catalog/ticket filters. The local database uses WAL, schema version 1 and short immediate transactions. Create, edit (including pause/resume) and delete use parameterized SQL; edits and deletions require the expected revision. Tombstones prevent stale action replay via ID reuse; deletion erases the stored filter configuration but is not a forensic secure erase of database pages or backups.
+
+The application must derive owner identity from an authenticated transport, never an arbitrary callback field. No Telegram transport, network polling, or notification delivery is enabled. The provisional limits are 100 active subscriptions per owner, 100 tickets and 100 sector labels per filter, 128 printable characters for identifiers, and bounded price values. These are engineering limits, not provider policy. Tombstone retention, backup/recovery, directory permissions, storage quotas, migrations and outbox lifecycle require further work before deployment.
+
+Tests cover round-trip persistence, reopen, independent subscriptions, cross-owner access, stale revisions, pause/resume, tombstones, input validation, transaction rollback and unsupported schema version.

@@ -45,7 +45,8 @@
 - [ ] Review feasibility, accuracy, access restrictions and costs before product development.
 
 ## Product
-- [ ] Implement persistent, owner-scoped subscription management, change detection and notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
+- [x] Implement offline persistent owner-scoped subscription CRUD with revision checks and pause/resume.
+- [ ] Integrate change detection and notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
 - [ ] Implement persistent state and operational controls.
 - [ ] Verify recovery and deployment readiness.
 

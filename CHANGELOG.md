@@ -49,3 +49,5 @@
 - Record private real-scheme replay and add conservative offline horizontal/vertical inferred-pair analysis with synthetic tests.
 
 - Add offline UBS event-bound replay, geometry fingerprint and change detection for returns, prices and special conditions.
+
+- Add SQLite WAL subscription persistence, optimistic owner-scoped edits, pause/resume, tombstones and rollback/reopen regressions.
