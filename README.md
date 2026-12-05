@@ -1,28 +1,33 @@
 # Theatre Radar
 
-**Персональный мониторинг театрального репертуара и доступности билетов.**
+[![Stage](https://img.shields.io/badge/stage-research-orange)](ROADMAP.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Runtime](https://img.shields.io/badge/runtime-zero%20LLM-blue)](docs/architecture.md)
 
-![Stage](https://img.shields.io/badge/stage-research-orange)
-![Runtime](https://img.shields.io/badge/runtime-zero%20LLM-blue)
-![Language](https://img.shields.io/badge/language-Python-3776AB)
+A resource-efficient theatre ticket monitoring and repertoire discovery project.
 
-Theatre Radar — проект сервиса, который обнаруживает интересные постановки, отслеживает доступность мест и уведомляет пользователя об изменениях. Вместо постоянного ручного просмотра афиш — подписки на спектакли, театры и режиссёров.
+The goal is to replace repeated manual searches with subscriptions to productions, theatres and directors, and to notify users when matching tickets become available.
 
-> **Статус:** исследовательский прототип. Доступ к реальным билетным остаткам пока не подтверждён. Сервис не развёрнут.
+It is also an engineering exploration of one question: **how can an unreliable external data source be turned into trustworthy, timely notifications without an LLM or expensive infrastructure?**
 
-## Целевые возможности
+> Research stage. Live ticket inventory has not yet been verified. No production service is deployed.
 
-- Подписки на постановки, режиссёров, театры и произведения.
-- Фильтры по датам, стоимости, количеству и расположению мест.
-- Обнаружение новых сеансов, начала продаж и возвратов билетов.
-- Определение соседства кресел по проверяемой геометрии зала.
-- Telegram-уведомления без автоматической покупки.
+## What is interesting here
 
-## Архитектура
+| Problem | Proposed solution |
+|---|---|
+| A failed request looks like an empty inventory | Explicit source contracts and separate inventory and source-health states. Unknown never means sold out. |
+| A ticket appears after a temporary outage | Compare validated snapshots without discarding the last known good state. |
+| Consecutive seat numbers do not guarantee adjacency | Use validated layout topology; distinguish confirmed, inferred and unknown adjacency. |
+| Many subscribers want the same performance | Collect inventory once per unique provider and performance. |
+| External contracts change | Fail closed, detect contract drift and report degraded source health. |
+| Notifications must survive restarts | Transactional state and outbox, with explicit handling of ambiguous delivery. |
+
+## Architecture
 
 ```mermaid
 flowchart TD
-    A[Ticket sources] --> B[Source adapters]
+    A[Ticket providers] --> B[Source adapters]
     B --> C[Catalog and validation]
     C --> D[Subscription matching]
     D --> E[Inventory monitoring]
@@ -34,34 +39,24 @@ flowchart TD
     F --> I
 ```
 
-Целевая архитектура: модульный Python-монолит, SQLite, HTTP-first интеграции и браузер только при доказанной необходимости. Схема отражает проектное решение, а не текущую реализацию.
+The diagram represents the target architecture, not deployed components. Python, SQLite and HTTP-first collection are the proposed baseline. Browser automation is optional and subject to provider rules.
 
-## Engineering principles
-
-| Принцип | Решение |
-|---|---|
-| Deterministic runtime | Без LLM и платных API моделей |
-| Data integrity | UNKNOWN никогда не превращается в SOLD_OUT |
-| Evidence-based alerts | Уведомления только на основании проверенных данных |
-| Efficient polling | Одна проверка сеанса для всех подписчиков |
-| Responsible access | Соблюдение ограничений источников, без обхода защит |
-| Operational isolation | Независимость от других сервисов на хосте |
+Details: [Architecture](docs/architecture.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Engineering guidelines](AGENTS.md) · [Changelog](CHANGELOG.md)
 
 ## Initial scope
 
-Ленком, Малый театр, Театр Вахтангова, Большой театр. Покрытие расширяется через адаптеры билетных операторов и каталог репертуара.
+Lenkom, Maly Theatre, Vakhtangov Theatre and Bolshoi Theatre are research targets, not verified integrations. The catalog is designed to support additional venues, works, productions and credited people.
 
 ## Resource targets
 
-Предварительные цели для небольшого HTTP-only развёртывания: менее 50m CPU в среднем, до 256 MiB RAM, до 1 GiB диска. Это проектные бюджеты, не результаты production-бенчмарков.
+For an initial HTTP-only deployment: below 50 millicores average CPU, up to 256 MiB RAM and 1 GiB disk. These are engineering budgets, not measured production results. No paid model API is required.
 
-## Development
+## Testing and verification
 
-- [Roadmap](ROADMAP.md)
-- [Engineering guidelines](AGENTS.md)
-- [Changelog](CHANGELOG.md)
+The repository is being initialized. Earlier local research prototypes have not yet been imported; CI and reproducible test results are pending. Production readiness requires verified live inventory, permitted access, target-host resource measurements and recovery tests.
 
-Переход к production возможен только после проверки реальных остатков, правил доступа, ресурсного потребления и корректности обработки отказов.
+## License
 
----
-*Independent research project. Not affiliated with theatres or ticket providers.*
+[MIT](LICENSE). Third-party services and their data remain subject to their own terms.
+
+Independent research project; not affiliated with theatres or ticket providers.
