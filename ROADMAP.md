@@ -1,11 +1,24 @@
 # Roadmap
 
-- [x] Initial research and repository setup
-- [ ] Verify source access, terms and real inventory (blocking production)
-- [ ] Import and consolidate diagnostic prototype
-- [ ] Geometry and adjacency tests
-- [ ] Local provider emulator
-- [ ] Catalog, identity normalization, subscriptions and filters
-- [ ] Resource profiling and failure injection
-- [ ] Target VPS verification and Go/No-Go
-- [ ] Persistent state, notifications and deployment
+## Research
+- [x] Initialize repository and project documentation.
+- [ ] Verify permitted source access and real inventory.
+- [ ] Confirm source contracts, freshness and sold-out semantics.
+
+## Prototype
+- [ ] Consolidate and import the diagnostic prototype.
+- [ ] Add automated tests and CI.
+- [ ] Implement and test seat adjacency.
+- [ ] Build a local provider emulator.
+- [ ] Implement catalog discovery and subscription filters.
+
+## Readiness
+- [ ] Measure resource consumption and test failure handling.
+- [ ] Verify connectivity and resource headroom on the target host.
+- [ ] Review feasibility, accuracy, access restrictions and costs before product development.
+
+## Product
+- [ ] Implement persistent state, notification delivery and operational controls.
+- [ ] Verify recovery and deployment readiness.
+
+Live inventory verification is a blocking gate for production. No deployment is authorized by this roadmap.
