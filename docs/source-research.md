@@ -25,3 +25,7 @@ A single DNS resolution attempt per host in the current development sandbox fail
 Prioritize Lenkom/Mosbilet as the first research candidate because the public performance-to-widget mapping is explicit. Maly is the second candidate; authorized Ticketland access is a separate option if available. Bolshoi remains on hold pending access review. Do not implement invented seat schemas or poll on a schedule before verification.
 
 Production gate: obtain a real authorized read of seat IDs, current availability and prices; cross-check against the same performance's official user interface; establish locks, completeness, fee semantics, freshness, rate limits and permission. An empty inventory or a booking link alone cannot satisfy this gate.
+
+## Follow-up
+
+See [the December 5 access review](source-access-review.md) for updated official partner channels (including Afisha.ru for Bolshoi Historic Stage), Maly booking rules, alternative catalog feeds and geographic evidence limits. The earlier Bolshoi hold applies to direct protected flows, not a claim that no authorized alternative exists.

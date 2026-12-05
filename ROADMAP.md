@@ -29,7 +29,8 @@
 - [ ] Run sustained integrated synthetic tests, including transport and persistent state.
 - [x] Design and test offline polling admission, source-wide cooldown and mass-failure isolation.
 - [ ] Bind admission to the real transport, persisted cooldowns and approved source quotas; verify restart and deadline behavior.
-- [ ] Recheck source feasibility, terms and geographic restrictions.
+- [x] Recheck public source feasibility, documented partner routes and published geographic-access evidence.
+- [ ] Verify endpoint-specific access permission and actual geographic reachability; review applicable partner terms before live requests.
 - [ ] Review security boundaries and isolation; record a preflight Go/No-Go.
 
 ## Readiness

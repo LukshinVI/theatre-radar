@@ -20,3 +20,5 @@ timeout 20s python3 -m theatre_radar.diagnostics --live --source lenkom
 A successful HTTP result is transport evidence only. Stop on access restrictions, rate limits or redirects; do not repeat automatically. The widget example is a dated research lead, not a stable endpoint. Do not use a probe result to claim availability.
 
 Review reports privately. Do not publish host resource reports or raw network responses to the public repository. No deployment until a source passes live inventory verification and the host has measured resource headroom.
+
+Before any target-host probe, complete the remaining security review and review [source access evidence](source-access-review.md). Published geographic measurements do not certify the target. An application challenge or access denial is a stop condition; no changes to VPN routing or TLS trust are part of preflight.

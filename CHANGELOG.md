@@ -32,3 +32,5 @@
 - Record heterogeneous-filter profiles and accelerated 200,000-observation experiment with limitations.
 - Add offline single-owner polling admission with per-source spacing, concurrency, backoff, jitter, Retry-After parsing and explicit source holds.
 - Verify mass-failure isolation and 85 tests on Python 3.10 and 3.12; combined coverage remains 97%.
+
+- Recheck official source and partner documentation; identify Afisha.ru as an additional Bolshoi research channel and PRO.Culture.RF as a catalog-only lead. Record geographic-access evidence limits and keep live inventory gates open.
