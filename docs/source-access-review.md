@@ -38,3 +38,7 @@ Any lower-evidence notification must be clearly labeled and separately opt-in. N
 Public-source research is complete for this pass; all live inventory gates remain open. Prioritize Lenkom/Mosbilet, Maly and its authorized partners, then Vakhtangov/Ticketland. Afisha.ru is an additional Bolshoi candidate, not a replacement for special programs. Consider PRO.Culture.RF only if a permitted catalog feed would reduce duplicated discovery work.
 
 No partner outreach, credentials, purchase, paid service, live polling or target-host changes were performed. Before any real collection: verify permission and scope, obtain one legitimate response, cross-check seat identity and prices with the official user interface, establish lock/freshness semantics and approved rate limits, and check target-host access. A catalog-only product is not an acceptance substitute for the requested returned-seat monitor.
+
+## UBS-specific follow-up
+
+See [Maly / UBS access decision](ubs-access-decision.md). The published UBS agreement contains restrictions on automated monitoring; scheduled UI access is NO-GO pending explicit authorization or an approved alternative. Earlier technical evidence does not supersede this restriction.

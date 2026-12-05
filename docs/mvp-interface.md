@@ -7,3 +7,5 @@ The Russian-language command handler is a testable application boundary for an e
 A transport must authenticate updates, handle replay, rate limits and secrets safely, and split output by Telegram limits before activation. Tests simulate the message boundary; they do not prove Telegram authenticity. The command catalog is operator-supplied, not a live verified repertoire. No real notification sending, scheduled source polling or deployment is enabled. No credentials or raw provider captures are published.
 
 The synthetic MVP acceptance test drives two overlapping subscriptions and a different recipient through the command handler, normalized inventory reconciliation, acknowledgement, price-limit edit, source failure and database reopen. It does not convert an unverified UBS capture to normalized inventory. Provider evidence and the delivery-eligible pipeline remain deliberately separate.
+
+The [UBS access decision](ubs-access-decision.md) explicitly blocks scheduled UI access while authorization is unresolved. The injected adapter remains offline-only in this project.
