@@ -2,13 +2,12 @@
 
 [![Stage](https://img.shields.io/badge/stage-research-orange)](ROADMAP.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Runtime](https://img.shields.io/badge/runtime-zero%20LLM-blue)](docs/architecture.md)
 
 A resource-efficient theatre ticket monitoring and repertoire discovery project.
 
 The goal is to replace repeated manual searches with subscriptions to productions, theatres and directors, and to notify users when matching tickets become available.
 
-It is also an engineering exploration of one question: **how can an unreliable external data source be turned into trustworthy, timely notifications without an LLM or expensive infrastructure?**
+The design prioritizes reliable inventory detection, conservative interpretation of source failures, and low operational overhead.
 
 > Research stage. Live ticket inventory has not yet been verified. No production service is deployed.
 
@@ -41,7 +40,7 @@ flowchart TD
 
 The diagram represents the target architecture, not deployed components. Python, SQLite and HTTP-first collection are the proposed baseline. Browser automation is optional and subject to provider rules.
 
-Details: [Architecture](docs/architecture.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Engineering guidelines](AGENTS.md) · [Changelog](CHANGELOG.md)
+Details: [Architecture](docs/architecture.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## Initial scope
 
