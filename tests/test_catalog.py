@@ -71,3 +71,24 @@ class CatalogTests(unittest.TestCase):
                        {"theatre_id": "t1", "from_at": self.now.replace(tzinfo=None)}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 Subscription("s", **kwargs)
+
+    def test_index_matches_reference_across_all_selectors(self):
+        subs = (
+            Subscription("p", production_id="p1"),
+            Subscription("t", theatre_id="t2"),
+            Subscription("w", work_id="w1"),
+            Subscription("person", person_id="d1"),
+            Subscription("director", person_id="d1", role="director"),
+            Subscription("actor", person_id="d1", role="actor"),
+            Subscription("genre", genre="drama"),
+            Subscription("city", city="moscow"),
+            Subscription("combined", work_id="w1", theatre_id="t2"),
+            Subscription("disabled", theatre_id="t1", enabled=False),
+            Subscription("date", theatre_id="t1", until_at=self.show.starts_at),
+        )
+        productions = (replace(self.p, credits=self.p.credits * 2), self.other)
+        shows = (self.show, self.show2, replace(self.show, id="s3"))
+        by_id = {p.id: p for p in productions}
+        expected = {p.key: frozenset(s.id for s in subs
+                    if s.matches(by_id[p.production_id], p, self.now)) for p in shows}
+        self.assertEqual(monitoring_plan(productions, shows, subs, self.now), expected)

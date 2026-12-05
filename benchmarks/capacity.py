@@ -31,7 +31,6 @@ def run(n, subscribers, seats):
                                10*(i%50), 10*(i//50)) for i in range(seats))
     seat_data = [{"id": str(i), "status": "free" if i % 10 in (0, 1) else "sold",
                   "price_kopecks": 100000} for i in range(seats)]
-    bodies = {}
     # Pre-encode one template and substitute only the synthetic performance ID.
     template = {"source": "mock", "performance_id": "PERFORMANCE_ID",
                 "observed_at": now.isoformat(), "seats": seat_data, "complete": True,

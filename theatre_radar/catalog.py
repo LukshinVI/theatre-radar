@@ -122,8 +122,19 @@ def monitoring_plan(productions: tuple[Production, ...],
         by_id[p.id] = p
     if len({s.id for s in subscriptions}) != len(subscriptions):
         raise ValueError("duplicate subscription identity")
+    # Each subscription is indexed by exactly one selector. Full matching still
+    # applies all remaining constraints, including roles and time windows.
+    index: dict[tuple[str, str], list[Subscription]] = {}
+    fields = ("production_id", "person_id", "theatre_id", "work_id", "genre", "city")
+    for sub in subscriptions:
+        if not sub.enabled:
+            continue
+        selector = next((field, getattr(sub, field)) for field in fields
+                        if getattr(sub, field) is not None)
+        index.setdefault(selector, []).append(sub)
     seen = {}
     plan = {}
+    candidates_by_production: dict[str, tuple[Subscription, ...]] = {}
     for p in performances:
         if p.key in seen:
             if seen[p.key] != p:
@@ -133,7 +144,18 @@ def monitoring_plan(productions: tuple[Production, ...],
         production = by_id.get(p.production_id)
         if production is None:
             continue
-        matches = frozenset(s.id for s in subscriptions if s.matches(production, p, now))
+        if production.id not in candidates_by_production:
+            selectors = {
+                ("production_id", production.id), ("theatre_id", production.theatre_id),
+                ("work_id", production.work_id), ("genre", production.genre),
+                ("city", production.city),
+            }
+            selectors.update(("person_id", credit.person_id) for credit in production.credits)
+            candidates_by_production[production.id] = tuple(
+                sub for selector in selectors for sub in index.get(selector, ())
+            )
+        matches = frozenset(s.id for s in candidates_by_production[production.id]
+                            if s.matches(production, p, now))
         if matches:
             plan[p.key] = matches
     return plan
