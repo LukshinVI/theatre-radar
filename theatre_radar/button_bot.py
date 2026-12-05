@@ -57,6 +57,9 @@ class ButtonBot:
         self.store = store
         self.targets = {t.id: t for t in targets}
         self.owner = owner
+        self.calendar_owner = str(owner)
+        self.calendar_write = True
+        self.calendar_remind = True
 
     def _render(self, now, text, choices, draft=None, step=None):
         buttons = tuple(Button(label, uuid4().hex) for label, _ in choices)
@@ -177,7 +180,7 @@ class ButtonBot:
         return self._filter_menu(now, draft)
 
     def _calendar(self, now, page):
-        values = cal.entries(self.store, str(self.owner))
+        values = cal.entries(self.store, self.calendar_owner)
         choices = [(s.opens_at.strftime("%d.%m %H:%M") + " · " + s.label,
                     ["sale_view", s.id, s.revision])
                    for s in values[page*PAGE:(page+1)*PAGE]]
@@ -185,10 +188,11 @@ class ButtonBot:
             choices.append(("⬅ Назад", ["sales", page-1]))
         if (page+1)*PAGE < len(values):
             choices.append(("Далее ➡", ["sales", page+1]))
+        if self.calendar_write:
+            choices.append(("Добавить начало продаж", ["sale_targets", 0]))
         return self._render(now, "Календарь продаж · МСК\nРучные объявления, не наличие билетов."
                             + ("\nКалендарь пуст." if not values else ""),
-                            choices + [("Добавить начало продаж", ["sale_targets", 0]),
-                                       ("Главное меню", ["menu"])])
+                            choices + [("Главное меню", ["menu"])])
 
     def _sale_date(self, now, draft):
         return self._render(now, "Введите дату и время открытия продаж в МСК:\nДД.ММ.ГГГГ ЧЧ:ММ",
@@ -197,20 +201,25 @@ class ButtonBot:
     def _sale_detail(self, now, sale):
         elapsed = "\nДата прошла; статус продаж неизвестен." if sale.opens_at <= now else ""
         reminder_buttons = []
-        if sale.opens_at > now:
-            active = rem.active(self.store, str(self.owner), sale.id, sale.revision)
-            if active or rem.can_enable(self.store, str(self.owner), sale, now):
+        if self.calendar_remind and sale.opens_at > now:
+            active = rem.active(self.store, self.calendar_owner, sale.id, sale.revision)
+            if active or rem.can_enable(self.store, self.calendar_owner, sale, now):
                 reminder_buttons = [("Отключить напоминания" if active else "Включить напоминания",
                                      ["sale_remind", sale.id, sale.revision])]
+        edit_buttons = [("Исправить", ["sale_edit", sale.id, sale.revision]),
+                        ("Удалить объявление", ["sale_delete", sale.id, sale.revision])] if self.calendar_write else []
         return self._render(now, f"{sale.label}\nНачало продаж: {sale.opens_at:%d.%m.%Y %H:%M} МСК\n"
                             f"{sale.period}\nИсточник: внесено вручную; не подтверждает наличие билетов."
                             + elapsed + ("\n"+sale.url if sale.url else ""),
-                            reminder_buttons + [("Исправить", ["sale_edit", sale.id, sale.revision]),
-                             ("Удалить объявление", ["sale_delete", sale.id, sale.revision]),
-                             ("Назад", ["sales", 0])])
+                            reminder_buttons + edit_buttons + [("Назад", ["sales", 0])])
 
     def _sale_action(self, now, cmd, args, draft):
-        owner = str(self.owner)
+        if cmd == "sale_remind":
+            if not self.calendar_remind:
+                raise ValueError("role denied")
+        elif cmd not in ("sales", "sale_view") and not self.calendar_write:
+            raise ValueError("role denied")
+        owner = self.calendar_owner
         if cmd == "sales":
             return self._calendar(now, args[0])
         if cmd == "sale_targets":
