@@ -19,6 +19,9 @@ Before opening a change, check the roadmap and architecture documentation. Keep 
 
 ## Pull requests
 
+Track each change in a GitHub issue, with acceptance criteria and links to the relevant PR. Use a feature branch; never publish unverified implementation commits directly to `main`. Before pushing, run `python -m unittest discover -v`, `python -m ruff check --select E9,F theatre_radar tests benchmarks` and the branch coverage gate (90%). Run relevant synthetic capacity checks for performance-sensitive changes. Batch related changes before opening a PR. Merge only after all applicable PR checks pass for the exact head and current base. Failed checks must be investigated, not disabled. Repository branch protection is a separate administrative control; this policy does not itself enforce it.
+
+
 Include the problem, approach, trade-offs, reproducible tests, migration and rollback notes when applicable, and documentation updates. Follow Conventional Commits and Semantic Versioning once releases are published.
 
 ## Language

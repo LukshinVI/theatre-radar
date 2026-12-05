@@ -1,12 +1,24 @@
 name: Synthetic capacity
 on:
   push:
+    branches: [main]
     paths:
       - 'benchmarks/capacity.py'
       - 'theatre_radar/**'
       - 'tests/loopback_fixture.py'
       - '.github/workflows/capacity.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'benchmarks/**'
+      - 'theatre_radar/**'
+      - 'tests/**'
+      - '.github/workflows/capacity.yml'
   workflow_dispatch:
+
+concurrency:
+  group: capacity-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
