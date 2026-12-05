@@ -1,7 +1,7 @@
 """Local SQLite state for trusted application inputs; no network or delivery."""
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sqlite3
@@ -9,7 +9,7 @@ import sqlite3
 from theatre_radar.catalog import Subscription
 from theatre_radar.matching import TicketFilter
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_OWNER_SUBSCRIPTIONS = 100
 SCHEMA = (
     """CREATE TABLE subscriptions (
@@ -17,6 +17,24 @@ SCHEMA = (
         deleted INTEGER NOT NULL CHECK(deleted IN (0,1)),
         spec TEXT NOT NULL, PRIMARY KEY(owner,id))""",
     """CREATE INDEX subscriptions_active ON subscriptions(owner,deleted)""",
+)
+
+EVENT_SCHEMA = (
+    """CREATE TABLE events (
+        source TEXT NOT NULL, performance TEXT NOT NULL, stamp TEXT NOT NULL,
+        status TEXT NOT NULL, current_json TEXT, last_good_json TEXT,
+        PRIMARY KEY(source,performance))""",
+    """CREATE TABLE eligibility (
+        owner TEXT NOT NULL, source TEXT NOT NULL, performance TEXT NOT NULL,
+        groups_json TEXT NOT NULL, PRIMARY KEY(owner,source,performance),
+        FOREIGN KEY(source,performance) REFERENCES events(source,performance))""",
+    """CREATE TABLE outbox (
+        owner TEXT NOT NULL, source TEXT NOT NULL, performance TEXT NOT NULL,
+        revision INTEGER NOT NULL, stamp TEXT NOT NULL, status TEXT NOT NULL,
+        body TEXT, PRIMARY KEY(owner,source,performance),
+        CHECK(status IN ('pending','suspended','acknowledged','cancelled')),
+        FOREIGN KEY(source,performance) REFERENCES events(source,performance))""",
+    "CREATE INDEX outbox_status ON outbox(status)",
 )
 
 
@@ -90,7 +108,7 @@ class Store:
     """Single-writer connection; short immediate transactions, WAL for disk files.
 
     Caller must authenticate owner identity before invoking these methods.
-    No schema downgrade, automatic migration or network side effects.
+    Explicit v1-to-v2 migration; no schema downgrade or network side effects.
     """
     def __init__(self, path: str | Path):
         self.db = sqlite3.connect(path, timeout=5, isolation_level=None)
@@ -102,6 +120,9 @@ class Store:
                 version = self.db.execute("PRAGMA user_version").fetchone()[0]
                 if version == 0:
                     for sql in SCHEMA:
+                        self.db.execute(sql)
+                if version in (0, 1):
+                    for sql in EVENT_SCHEMA:
                         self.db.execute(sql)
                     self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 elif version != SCHEMA_VERSION:
@@ -123,7 +144,12 @@ class Store:
             self.db.rollback()
             raise
 
-    def create(self, owner: str, selector: Subscription, tickets: TicketFilter) -> SavedSubscription:
+    def _after_change(self, owner, now):
+        from theatre_radar.event_state import refresh_owner
+        refresh_owner(self, owner, now if now is not None else datetime.now(timezone.utc))
+
+    def create(self, owner: str, selector: Subscription, tickets: TicketFilter,
+               *, now: datetime | None = None) -> SavedSubscription:
         owner = _identity(owner)
         spec = _encode(selector, tickets)
         with self.transaction():
@@ -137,6 +163,7 @@ class Store:
                                 (owner, selector.id, spec))
             except sqlite3.IntegrityError as exc:
                 raise Conflict("subscription already exists") from exc
+            self._after_change(owner, now)
         return _decode(owner, 1, spec)
 
     def list(self, owner: str) -> tuple[SavedSubscription, ...]:
@@ -147,7 +174,7 @@ class Store:
         return tuple(_decode(owner, revision, spec) for revision, spec in rows)
 
     def edit(self, owner: str, expected_revision: int, selector: Subscription,
-             tickets: TicketFilter) -> SavedSubscription:
+             tickets: TicketFilter, *, now: datetime | None = None) -> SavedSubscription:
         owner, revision = _identity(owner), _version(expected_revision)
         spec = _encode(selector, tickets)
         with self.transaction():
@@ -157,9 +184,11 @@ class Store:
                 (spec, owner, selector.id, revision))
             if cursor.rowcount != 1:
                 raise Conflict("missing or stale subscription")
+            self._after_change(owner, now)
         return _decode(owner, revision+1, spec)
 
-    def delete(self, owner: str, sub_id: str, expected_revision: int):
+    def delete(self, owner: str, sub_id: str, expected_revision: int,
+               *, now: datetime | None = None):
         owner, sub_id, revision = _identity(owner), _identity(sub_id), _version(expected_revision)
         with self.transaction():
             cursor = self.db.execute(
@@ -168,3 +197,4 @@ class Store:
                 (owner, sub_id, revision))
             if cursor.rowcount != 1:
                 raise Conflict("missing or stale subscription")
+            self._after_change(owner, now)
