@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'benchmarks/capacity.py'
+      - 'benchmarks/demo_acceptance.py'
       - 'theatre_radar/**'
       - 'tests/loopback_fixture.py'
       - '.github/workflows/capacity.yml'
@@ -41,3 +42,5 @@ jobs:
           python -m benchmarks.capacity --performances 500 --subscriptions 1000 --seats 500
           python -m benchmarks.capacity --performances 1000 --subscriptions 10000 --seats 500
           python -m benchmarks.capacity --performances 20 --subscriptions 20 --seats 1500
+      - name: Integrated private demo acceptance
+        run: python -m benchmarks.demo_acceptance --cycles 1000
