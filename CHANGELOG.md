@@ -61,3 +61,5 @@
 - Add bounded Maly/UBS request planning, deduplicated event-reference discovery and injected-transport tests; no default live transport.
 
 - Add offline Russian-language private-chat subscription command handler with curated targets, allowlist and revision guards; no Telegram transport.
+
+- Verify the command-to-SQLite-to-notification-intent scenario across returns, overlapping filters, edits, failure and restart using synthetic normalized inventory.
