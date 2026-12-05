@@ -21,3 +21,7 @@ The local offline unit suite passed 29 test methods in 0.077 seconds, including 
 ## Capacity experiment
 
 See [loopback capacity results](capacity-results.md) for measured CPU, memory, payload traffic projections and catalog indexing results.
+
+## Heterogeneous and repeated-cycle experiments
+
+See [endurance results](endurance-results.md) for broad catalog selectors, filter fan-out and accelerated state cycles. They are not integrated real-time soak tests.

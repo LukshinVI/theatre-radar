@@ -24,9 +24,11 @@
 - [x] Verify audit fixes and establish coverage and static-check baseline.
 - [x] Add targeted coverage-gap regressions and establish provisional 90% combined coverage floor.
 - [ ] Reassess coverage gaps and invariant tests as new modules are added.
-- [ ] Profile heterogeneous subscription filters and broad catalog selectors.
-- [ ] Run sustained synthetic tests and investigate memory growth.
-- [ ] Design and test polling policy, source-wide cooldown and failure isolation.
+- [x] Profile heterogeneous subscription filters and broad catalog selectors (synthetic workload).
+- [x] Run accelerated repeated state cycles and measure traced allocations.
+- [ ] Run sustained integrated synthetic tests, including transport and persistent state.
+- [x] Design and test offline polling admission, source-wide cooldown and mass-failure isolation.
+- [ ] Bind admission to the real transport, persisted cooldowns and approved source quotas; verify restart and deadline behavior.
 - [ ] Recheck source feasibility, terms and geographic restrictions.
 - [ ] Review security boundaries and isolation; record a preflight Go/No-Go.
 

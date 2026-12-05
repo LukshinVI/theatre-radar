@@ -28,3 +28,7 @@
 - Configure development-only lint and branch coverage checks.
 - Add direct HTTP framing, CLI safety, missing host metrics and seeded catalog equivalence regressions.
 - Verify 74 tests and 97% combined coverage; enforce a provisional 90% coverage floor in CI.
+
+- Record heterogeneous-filter profiles and accelerated 200,000-observation experiment with limitations.
+- Add offline single-owner polling admission with per-source spacing, concurrency, backoff, jitter, Retry-After parsing and explicit source holds.
+- Verify mass-failure isolation and 85 tests on Python 3.10 and 3.12; combined coverage remains 97%.
