@@ -1,0 +1,50 @@
+import io
+import unittest
+from email.message import Message
+from unittest.mock import Mock
+from urllib.error import HTTPError, URLError
+
+from theatre_radar.diagnostics import BODY_LIMIT, probe
+
+
+class Response(io.BytesIO):
+    status = 200
+
+
+class DiagnosticTests(unittest.TestCase):
+    def test_success_is_not_inventory(self):
+        opener = Mock()
+        opener.open.return_value = Response(b'<html>Tickets</html>')
+        report = probe('lenkom', opener=opener)
+        self.assertEqual(report['transport'], 'OK')
+        self.assertEqual(report['inventory'], 'UNKNOWN')
+        self.assertEqual(opener.open.call_count, 1)
+        self.assertEqual(opener.open.call_args.kwargs['timeout'], 10)
+
+    def test_body_limit(self):
+        opener = Mock()
+        opener.open.return_value = Response(b'x' * (BODY_LIMIT + 10))
+        report = probe('lenkom', opener=opener)
+        self.assertEqual(report['transport'], 'BODY_LIMIT')
+        self.assertEqual(report['bytes_read'], BODY_LIMIT + 1)
+
+    def test_http_errors(self):
+        for code, expected in ((302, 'REDIRECT'), (403, 'BLOCKED'),
+                               (429, 'RATE_LIMITED'), (500, 'HTTP_ERROR')):
+            headers = Message()
+            headers['Retry-After'] = '60'
+            opener = Mock()
+            opener.open.side_effect = HTTPError('https://example.invalid', code, '', headers, io.BytesIO())
+            report = probe('maly', opener=opener)
+            self.assertEqual(report['transport'], expected)
+            self.assertEqual(report['inventory'], 'UNKNOWN')
+            self.assertEqual(report['retry_after_seconds'], 60)
+            self.assertEqual(opener.open.call_count, 1)
+
+    def test_network_failure_does_not_leak_details(self):
+        opener = Mock()
+        opener.open.side_effect = URLError('private detail')
+        report = probe('maly', opener=opener)
+        self.assertEqual(report['transport'], 'ERROR')
+        self.assertEqual(report['inventory'], 'UNKNOWN')
+        self.assertNotIn('private detail', str(report))

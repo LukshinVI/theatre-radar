@@ -1,0 +1,64 @@
+"""One-shot connectivity probe; never interprets a page as ticket inventory."""
+import argparse
+import json
+import time
+from datetime import datetime, timezone
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+SOURCES = {
+    'lenkom': 'https://lenkom.ru/',
+    'maly': 'https://www.maly.ru/checkout/select-date?performance_id=511',
+    'vakhtangov': 'https://vakhtangov.ru/show/onegin/',
+    'bolshoi': 'https://bolshoi.ru/',
+    'yandex': 'https://afisha.yandex.ru/moscow/musical/iunona-i-avos-lenkom',
+    'ticketland': 'https://external-api.ticketland.ru/',
+}
+BODY_LIMIT = 2_000_000
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def probe(source: str, *, opener=None) -> dict:
+    url = SOURCES[source]
+    opener = opener if opener is not None else build_opener(NoRedirect())
+    report = {'source': source, 'checked_at': datetime.now(timezone.utc).isoformat(),
+              'inventory': 'UNKNOWN'}
+    wall, cpu = time.monotonic(), time.process_time()
+    try:
+        request = Request(url, headers={'User-Agent': 'TheatreRadar/0.1 (connectivity diagnostic)'})
+        with opener.open(request, timeout=10) as response:
+            body = response.read(BODY_LIMIT + 1)
+            report.update(http_status=response.status, bytes_read=len(body),
+                          transport='BODY_LIMIT' if len(body) > BODY_LIMIT else 'OK')
+    except HTTPError as exc:
+        code = exc.code
+        status = ('BLOCKED' if code in (401, 403) else 'RATE_LIMITED' if code == 429
+                  else 'REDIRECT' if 300 <= code < 400 else 'HTTP_ERROR')
+        report.update(http_status=code, transport=status)
+        retry = exc.headers.get('Retry-After') if exc.headers else None
+        if retry and retry.isascii() and retry.isdecimal() and len(retry) <= 10:
+            report['retry_after_seconds'] = int(retry)
+        exc.close()
+    except (URLError, OSError) as exc:
+        report.update(transport='ERROR', error_type=type(exc).__name__)
+    report.update(wall_ms=round((time.monotonic() - wall) * 1000, 3),
+                  cpu_ms=round((time.process_time() - cpu) * 1000, 3))
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--live', action='store_true')
+    parser.add_argument('--source', choices=SOURCES, required=True)
+    args = parser.parse_args()
+    if not args.live:
+        parser.error('explicit --live required; verify source rules before running')
+    print(json.dumps(probe(args.source), indent=2))
+
+
+if __name__ == '__main__':
+    main()
