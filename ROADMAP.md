@@ -69,7 +69,8 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [x] Review private demo operational readiness and prepare an isolated service template (#34).
 - [x] Add integrated offline private demo acceptance and accelerated disk-backed profile (#36).
 - [x] Add offline separate admin/recipient UI and bounded structured activity (#40).
-- [ ] Integrate two-role authorization, enrollment and recipient-only notification routing (#39).
+- [x] Add fixed two-role protocol routing and shared persistent runtime (#42).
+- [ ] Integrate enrollment/revocation and role launcher (#39).
 - [ ] Verify target-host limits and actual Telegram-only smoke after explicit approval.
 - [ ] Add verified operator recovery for the private demo.
 - [ ] Integrate authenticated Telegram transport and user-facing notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
