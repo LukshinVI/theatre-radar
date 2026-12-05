@@ -1,5 +1,6 @@
 # Theatre Radar
 
+[![CI](https://github.com/LukshinVI/theatre-radar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LukshinVI/theatre-radar/actions/workflows/ci.yml)
 [![Stage](https://img.shields.io/badge/stage-research-orange)](ROADMAP.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -58,7 +59,7 @@ The consolidated inventory contract and in-memory state machine are implemented 
 python -m unittest discover -v
 ```
 
-The offline suite covers inventory validation, in-memory state, conservative seat adjacency and one-shot connectivity diagnostics. The prototype now also contains normalized catalog matching, an in-process synthetic provider and subscription ticket filters ([details](docs/catalog-and-subscriptions.md)). The preceding geometry suite passed 29 test methods locally, including parameterized subtests. The new catalog and replay suite is awaiting remote verification. The initial remote CI run succeeded ([run 1](../../actions/runs/47499394941)); the expanded suite also passed ([run 2](../../actions/runs/47499789790)). See [inventory contract](docs/inventory-contract.md), [seat adjacency](docs/seat-adjacency.md), [connectivity diagnostics](docs/connectivity.md) and [synthetic benchmark](benchmarks/README.md). Live provider adapters, persistent state and notifications are not yet implemented. Production readiness requires verified live inventory, permitted access, target-host resource measurements and recovery tests.
+The offline suite covers inventory validation, in-memory state, conservative seat adjacency and one-shot connectivity diagnostics. The prototype now also contains normalized catalog matching, an in-process synthetic provider and subscription ticket filters ([details](docs/catalog-and-subscriptions.md)). The preceding geometry suite passed 29 test methods locally, including parameterized subtests. The catalog and replay suite passed all 47 tests on both Python 3.10 and 3.12 ([run 6](https://github.com/LukshinVI/theatre-radar/actions/runs/47500343239)). The initial remote CI run succeeded ([run 1](../../actions/runs/47499394941)); the expanded suite also passed ([run 2](../../actions/runs/47499789790)). See [inventory contract](docs/inventory-contract.md), [seat adjacency](docs/seat-adjacency.md), [connectivity diagnostics](docs/connectivity.md) and [synthetic benchmark](benchmarks/README.md). Live provider adapters, persistent state and notifications are not yet implemented. Production readiness requires verified live inventory, permitted access, target-host resource measurements and recovery tests.
 
 ## License
 

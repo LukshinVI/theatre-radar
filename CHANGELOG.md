@@ -16,4 +16,5 @@
 - Add deterministic catalog and person alias matching, shared monitoring plans, and quantity, price, sector and adjacency filters.
 - Add synthetic wire response replay and end-to-end offline tests.
 - Bind ticket filtering to layout revision and derive sectors from the same graph.
+- Verify all 47 offline tests on Python 3.10 and 3.12 in GitHub Actions (run 6).
 - Live inventory validation and HTTP transport integration remain pending.
