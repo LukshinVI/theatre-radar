@@ -63,10 +63,12 @@ The verified offline suite passed **127 tests** on Python 3.10, 3.12 and 3.14, w
 
 Implemented offline components: [inventory contract](docs/inventory-contract.md), [catalog and subscription matching](docs/catalog-and-subscriptions.md), [seat adjacency](docs/seat-adjacency.md), [UBS aggregate research](docs/ubs-summary.md), [UBS seat-scheme research and replay](docs/ubs-scheme.md), [polling admission](docs/polling-policy.md), [SQLite subscriptions](docs/storage.md), [durable catalog metadata](docs/catalog-storage.md) and [transactional event state and notification intents](docs/event-state.md), [MVP request planning and command interface](docs/mvp-interface.md).
 
-See the [prototype audit](docs/audit/2026-12-05.md), [capacity results](benchmarks/capacity-results.md), [endurance results](benchmarks/endurance-results.md), [source research](docs/source-research.md), [access review](docs/source-access-review.md) and [target preflight](docs/target-preflight.md). Authorized source collection and catalog discovery, authenticated Telegram transport, delivery retries, full recovery, retention and production resource verification remain open. No raw captured provider responses are published.
+See the [prototype audit](docs/audit/2026-12-05.md), [capacity results](benchmarks/capacity-results.md), [endurance results](benchmarks/endurance-results.md), [source research](docs/source-research.md), [access review](docs/source-access-review.md) and [target preflight](docs/target-preflight.md). Authorized source collection and catalog discovery, authenticated Telegram transport, live delivery integration, full recovery, retention and production resource verification remain open. No raw captured provider responses are published.
 
 ## License
 
 [MIT](LICENSE). Third-party services and their data remain subject to their own terms.
 
 Independent research project; not affiliated with theatres or ticket providers.
+
+Offline product components include [button interface](docs/button-interface.md), [delivery lifecycle](docs/delivery.md), [source hold](docs/source-access-gate.md) and [Telegram protocol adapter](docs/telegram-protocol.md).
