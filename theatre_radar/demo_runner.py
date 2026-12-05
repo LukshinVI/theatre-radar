@@ -1,0 +1,134 @@
+"""Restart-safe single-step private Telegram demo runner.
+
+This component handles UI messages only. The caller must enforce exclusive
+process ownership of the database and bot. No provider traffic or ticket
+delivery is connected here.
+"""
+from datetime import datetime, timedelta, timezone
+
+from theatre_radar.delivery import Outcome
+from theatre_radar.telegram import Telegram, _document, _integer, _mapping
+
+OFFSET_AGE = timedelta(days=1)
+FAILURE_DELAY = 60
+MAX_COOLDOWN = 86400
+FOREVER = "9999-12-31T23:59:59.999999+00:00"
+
+
+def _utc(value):
+    if not isinstance(value, datetime) or value.utcoffset() is None:
+        raise ValueError("timezone-aware time required")
+    return value.astimezone(timezone.utc)
+
+
+def _stamp(value):
+    return _utc(value).isoformat(timespec="microseconds")
+
+
+class DemoRunner:
+    """Bind the database to one bot identity and private owner; inject transport.
+
+    The bot identity is its non-secret numeric ID, not its token. A future
+    launcher must derive it from the configured token, never from an update.
+    """
+
+    def __init__(self, bot, bot_id: int, transport, *, clock=None):
+        if not _integer(bot_id, 1):
+            raise ValueError("invalid bot identity")
+        self.bot = bot
+        self.store = bot.store
+        self.transport = transport
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.api = Telegram(bot, self._call)
+        self._empty = False
+        with self.store.transaction():
+            self.store.db.execute(
+                """INSERT OR IGNORE INTO demo_runtime
+                   VALUES (1,?,?,NULL,NULL,'ready',NULL)""", (bot_id, bot.owner))
+            identity = self.store.db.execute(
+                "SELECT bot_id,owner FROM demo_runtime WHERE singleton=1").fetchone()
+            if identity != (bot_id, bot.owner):
+                raise ValueError("demo database identity mismatch")
+
+    def status(self):
+        return self.store.db.execute(
+            "SELECT cursor,cursor_at,phase,not_before FROM demo_runtime WHERE singleton=1"
+        ).fetchone()
+
+    def _ready(self, now):
+        _, _, phase, until = self.status()
+        return phase == "ready" and (until is None or until <= _stamp(now))
+
+    def _cooldown(self, seconds):
+        return (_stamp(_utc(self.clock())+timedelta(seconds=seconds))
+                if seconds <= MAX_COOLDOWN else FOREVER)
+
+    def _set(self, phase, until=None):
+        with self.store.transaction():
+            self.store.db.execute(
+                "UPDATE demo_runtime SET phase=?,not_before=? WHERE singleton=1",
+                (phase, until))
+
+    def _call(self, method, params):
+        # Record the call boundary before possible network I/O. A process
+        # interruption leaves an explicit hold rather than losing Retry-After.
+        with self.store.transaction():
+            if not self._ready(self.clock()):
+                raise OSError("Telegram runner on hold")
+            self._set("inflight")
+        try:
+            reply = self.transport(method, params)
+        except OSError:
+            self._set("ready", self._cooldown(FAILURE_DELAY))
+            raise OSError("Telegram request unavailable") from None
+        doc = _document(reply)
+        if doc is None:
+            self._set("ready", self._cooldown(FAILURE_DELAY))
+            return reply
+        code = doc.get("error_code")
+        if reply.status == 429:
+            delay = _mapping(doc.get("parameters")).get("retry_after")
+            if doc.get("ok") is False and code == 429 and _integer(delay, 1):
+                self._set("ready", self._cooldown(delay))
+            else:
+                self._set("held")
+        elif reply.status in (401, 403, 409):
+            self._set("held")
+        elif reply.status == 200 and doc.get("ok") is True:
+            self._set("ready")
+            if method == "getUpdates" and doc.get("result") == []:
+                self._empty = True
+        else:
+            self._set("ready", self._cooldown(FAILURE_DELAY))
+        return reply
+
+    def _checkpoint(self, cursor):
+        self.store.db.execute(
+            "UPDATE demo_runtime SET cursor=?,cursor_at=? WHERE singleton=1",
+            (cursor, _stamp(self.clock()) if cursor is not None else None))
+
+    def step(self):
+        """One bounded batch, no sleep or hidden retries; caller schedules steps."""
+        now = _utc(self.clock())
+        if not self._ready(now):
+            return ()
+        cursor, cursor_at, _, _ = self.status()
+        # Telegram may restart update numbering after a week of inactivity.
+        # Avoid acknowledging new, lower IDs with a long-abandoned offset.
+        if cursor is not None and not (
+                timedelta(0) <= now-datetime.fromisoformat(cursor_at) < OFFSET_AGE):
+            with self.store.transaction():
+                self._checkpoint(None)
+            cursor = None
+        self._empty = False
+        _, results = self.api.poll(cursor, now, timeout=10,
+                                   checkpoint=self._checkpoint)
+        if self._empty and not results:
+            with self.store.transaction():
+                self._checkpoint(None)
+        if any(result.outcome != Outcome.DELIVERED for result in results):
+            # Protocol-level errors can occur even after valid HTTP 200.
+            # Do not shorten or clear a provider-imposed hold.
+            if self._ready(self.clock()):
+                self._set("ready", self._cooldown(FAILURE_DELAY))
+        return results

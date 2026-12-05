@@ -22,3 +22,5 @@ authorization. The existing provider hold stays in force; this transport
 cannot select any theatre API host. The short polling default remains only
 for offline tests; the future runner should use positive long polling as
 recommended by the [official Bot API](https://core.telegram.org/bots/api#getupdates).
+
+See [demo runner state](demo-runner.md) for the later persistent checkpoint and cooldown layer. Exclusive process ownership and a real launcher remain open.

@@ -11,7 +11,7 @@ from theatre_radar.catalog_storage import CATALOG_SCHEMA
 from theatre_radar.delivery import DELIVERY_SCHEMA
 from theatre_radar.matching import TicketFilter
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 MAX_OWNER_SUBSCRIPTIONS = 100
 SCHEMA = (
     """CREATE TABLE subscriptions (
@@ -45,6 +45,15 @@ BOT_SCHEMA = (
         owner TEXT PRIMARY KEY, expires TEXT NOT NULL, payload TEXT NOT NULL)""",
     """CREATE TABLE bot_updates (
         owner TEXT NOT NULL, id INTEGER NOT NULL, PRIMARY KEY(owner,id))""",
+)
+
+
+DEMO_SCHEMA = (
+    """CREATE TABLE demo_runtime (
+        singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+        bot_id INTEGER NOT NULL, owner INTEGER NOT NULL, cursor INTEGER,
+        cursor_at TEXT, phase TEXT NOT NULL CHECK(phase IN ('ready','inflight','held')),
+        not_before TEXT)""",
 )
 
 
@@ -118,7 +127,7 @@ class Store:
     """Single-writer connection; short immediate transactions, WAL for disk files.
 
     Caller must authenticate owner identity before invoking these methods.
-    Explicit v1/v2/v3/v4-to-v5 migration; no schema downgrade or network side effects.
+    Explicit v1-v5 to v6 migration; no schema downgrade or network side effects.
     """
     def __init__(self, path: str | Path):
         self.db = sqlite3.connect(path, timeout=5, isolation_level=None)
@@ -142,6 +151,9 @@ class Store:
                         self.db.execute(sql)
                 if version in (0, 1, 2, 3, 4):
                     for sql in DELIVERY_SCHEMA:
+                        self.db.execute(sql)
+                if version in (0, 1, 2, 3, 4, 5):
+                    for sql in DEMO_SCHEMA:
                         self.db.execute(sql)
                     self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 elif version != SCHEMA_VERSION:
