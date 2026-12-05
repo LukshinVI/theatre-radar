@@ -156,7 +156,7 @@ def refresh_owner(store, owner, now):
                       WHERE owner=? AND status IN ('pending','suspended')""", (owner,))
         return
     for source, performance, document in db.execute(
-            "SELECT source,performance,current_json FROM events").fetchall():
+            "SELECT source,performance,current_json FROM events"):
         if document is None:
             _suspend(db, (source, performance), owner)
             continue

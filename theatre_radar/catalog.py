@@ -160,7 +160,7 @@ def monitoring_plan(productions: tuple[Production, ...],
             selectors = {
                 ("production_id", production.id), ("theatre_id", production.theatre_id),
                 ("work_id", production.work_id), ("genre", production.genre),
-                ("city", production.city),
+                ("city", city),
             }
             selectors.update(("person_id", credit.person_id) for credit in production.credits)
             candidates_by_production[cache_key] = tuple(

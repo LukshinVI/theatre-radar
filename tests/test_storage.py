@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from dataclasses import replace
@@ -98,7 +99,7 @@ class StorageTests(unittest.TestCase):
 
     def test_unsupported_version(self):
         other = Path(self.tmp.name) / "other.db"
-        with sqlite3.connect(other) as conn:
+        with closing(sqlite3.connect(other)) as conn, conn:
             conn.execute("PRAGMA user_version=999")
         with self.assertRaises(RuntimeError):
             Store(other)

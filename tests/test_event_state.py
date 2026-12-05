@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from dataclasses import replace
@@ -172,7 +173,7 @@ class EventTests(unittest.TestCase):
 
     def test_migrate_v1(self):
         old = Path(self.tmp.name) / "v1.db"
-        with sqlite3.connect(old) as db:
+        with closing(sqlite3.connect(old)) as db, db:
             for sql in SCHEMA:
                 db.execute(sql)
             db.execute("PRAGMA user_version=1")
