@@ -13,13 +13,15 @@
 - [x] Implement and test seat-pair adjacency on synthetic layouts.
 - [ ] Verify provider geometry semantics and bind live inventory to layout revisions.
 - [x] Build an in-process synthetic provider replay and wire decoder.
-- [ ] Exercise HTTP transport against a loopback provider emulator.
+- [x] Exercise HTTP transport against a loopback provider emulator.
 - [x] Implement normalized in-memory catalog matching and subscription filters (synthetic data).
 - [ ] Implement live catalog discovery and provider-specific normalization.
 - [ ] Verify actual fee-inclusive pricing and layout revision semantics.
 
 ## Readiness
-- [ ] Measure resource consumption and test failure handling.
+- [x] Measure synthetic loopback capacity and baseline transport failure handling.
+- [ ] Profile heterogeneous subscription filters, persistent state and sustained operation.
+- [ ] Measure live provider resource consumption and end-to-end failure handling.
 - [ ] Verify connectivity and resource headroom on the target host.
 - [ ] Review feasibility, accuracy, access restrictions and costs before product development.
 

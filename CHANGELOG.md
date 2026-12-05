@@ -17,4 +17,7 @@
 - Add synthetic wire response replay and end-to-end offline tests.
 - Bind ticket filtering to layout revision and derive sectors from the same graph.
 - Verify all 47 offline tests on Python 3.10 and 3.12 in GitHub Actions (run 6).
-- Live inventory validation and HTTP transport integration remain pending.
+- Add bounded loopback HTTP transport and integration tests for synthetic provider responses.
+- Benchmark five synthetic capacity profiles and optimize catalog matching using a primary-selector index.
+- Verify 53 tests on Python 3.10 and 3.12; both synthetic capacity runs succeeded.
+- Live inventory validation, sustained operation and production capacity verification remain pending.
