@@ -48,3 +48,17 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(report['transport'], 'ERROR')
         self.assertEqual(report['inventory'], 'UNKNOWN')
         self.assertNotIn('private detail', str(report))
+
+    def test_classified_network_errors(self):
+        import socket
+        import ssl
+        for reason, expected in ((socket.gaierror(-3, "private"), "DNS_ERROR"),
+                                 (ssl.SSLError("private"), "TLS_ERROR"),
+                                 (TimeoutError("private"), "TIMEOUT")):
+            with self.subTest(expected=expected):
+                opener = Mock()
+                opener.open.side_effect = URLError(reason)
+                result = probe("lenkom", opener=opener)
+                self.assertEqual(result["transport"], expected)
+                self.assertEqual(result["inventory"], "UNKNOWN")
+                self.assertNotIn("private", str(result))

@@ -2,6 +2,7 @@
 
 ## Research
 - [x] Initialize repository and project documentation.
+- [x] Record public source discovery and documented integration paths.
 - [ ] Verify permitted source access and real inventory.
 - [ ] Confirm source contracts, freshness and sold-out semantics.
 
@@ -22,6 +23,7 @@
 - [x] Measure synthetic loopback capacity and baseline transport failure handling.
 - [ ] Profile heterogeneous subscription filters, persistent state and sustained operation.
 - [ ] Measure live provider resource consumption and end-to-end failure handling.
+- [x] Prepare read-only target host preflight.
 - [ ] Verify connectivity and resource headroom on the target host.
 - [ ] Review feasibility, accuracy, access restrictions and costs before product development.
 

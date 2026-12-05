@@ -20,4 +20,6 @@
 - Add bounded loopback HTTP transport and integration tests for synthetic provider responses.
 - Benchmark five synthetic capacity profiles and optimize catalog matching using a primary-selector index.
 - Verify 53 tests on Python 3.10 and 3.12; both synthetic capacity runs succeeded.
+- Record public source research and unresolved access gates; distinguish DNS, TLS and timeout failures.
+- Add read-only host resource preflight and target verification instructions.
 - Live inventory validation, sustained operation and production capacity verification remain pending.

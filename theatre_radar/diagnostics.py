@@ -1,18 +1,21 @@
 """One-shot connectivity probe; never interprets a page as ticket inventory."""
 import argparse
 import json
+import socket
+import ssl
 import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 SOURCES = {
-    'lenkom': 'https://lenkom.ru/',
+    'lenkom': 'https://lenkom.ru/shows/yunona-i-avos',
+    'mos-widget': 'https://tickets-external.mos.ru/widget/wv2/ticket-selection?agentId=museum141_notmos&eventId=68564&performanceId=60587506&system_name=lenkom',
     'maly': 'https://www.maly.ru/checkout/select-date?performance_id=511',
     'vakhtangov': 'https://vakhtangov.ru/show/onegin/',
     'bolshoi': 'https://bolshoi.ru/',
     'yandex': 'https://afisha.yandex.ru/moscow/musical/iunona-i-avos-lenkom',
-    'ticketland': 'https://external-api.ticketland.ru/',
+    'ticketland': 'https://external-api.ticketland.ru/?lang=en',
 }
 BODY_LIMIT = 2_000_000
 
@@ -44,7 +47,12 @@ def probe(source: str, *, opener=None) -> dict:
             report['retry_after_seconds'] = int(retry)
         exc.close()
     except (URLError, OSError) as exc:
-        report.update(transport='ERROR', error_type=type(exc).__name__)
+        reason = exc.reason if isinstance(exc, URLError) else exc
+        category = ('DNS_ERROR' if isinstance(reason, socket.gaierror)
+                    else 'TLS_ERROR' if isinstance(reason, ssl.SSLError)
+                    else 'TIMEOUT' if isinstance(reason, TimeoutError)
+                    else 'ERROR')
+        report.update(transport=category, error_type=type(reason).__name__)
     report.update(wall_ms=round((time.monotonic() - wall) * 1000, 3),
                   cpu_ms=round((time.process_time() - cpu) * 1000, 3))
     return report
