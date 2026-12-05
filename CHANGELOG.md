@@ -24,3 +24,5 @@
 - Add read-only host resource preflight and target verification instructions.
 - Verify 57 tests on Python 3.10 and 3.12 and rerun synthetic capacity profiles.
 - Live inventory validation, sustained operation and production capacity verification remain pending.
+- Record prototype audit and harden inventory freshness, UTC ordering, adjacency confidence, layout binding, input contracts and HTTP framing.
+- Configure development-only lint and branch coverage checks.

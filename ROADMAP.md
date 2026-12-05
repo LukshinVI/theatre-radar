@@ -19,6 +19,15 @@
 - [ ] Implement live catalog discovery and provider-specific normalization.
 - [ ] Verify actual fee-inclusive pricing and layout revision semantics.
 
+## Preflight quality review (before target host access)
+- [x] Review current prototype and record findings in [audit report](docs/audit/2026-12-05.md).
+- [ ] Verify audit fixes and establish coverage and static-check baseline.
+- [ ] Profile heterogeneous subscription filters and broad catalog selectors.
+- [ ] Run sustained synthetic tests and investigate memory growth.
+- [ ] Design and test polling policy, source-wide cooldown and failure isolation.
+- [ ] Recheck source feasibility, terms and geographic restrictions.
+- [ ] Review security boundaries and isolation; record a preflight Go/No-Go.
+
 ## Readiness
 - [x] Measure synthetic loopback capacity and baseline transport failure handling.
 - [ ] Profile heterogeneous subscription filters, persistent state and sustained operation.

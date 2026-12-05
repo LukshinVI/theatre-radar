@@ -5,3 +5,7 @@ __pycache__/
 *.sqlite*
 *.log
 local-reports/
+.coverage
+.coverage.*
+htmlcov/
+.ruff_cache/
