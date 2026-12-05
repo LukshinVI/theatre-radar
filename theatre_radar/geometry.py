@@ -42,6 +42,7 @@ class Graph:
     key: tuple[str, str, str]
     ids: frozenset[str]
     edges: tuple[Edge, ...]
+    sectors: tuple[tuple[str, str], ...] = ()
 
     def available_pairs(self, key: tuple[str, str, str], free: frozenset[str],
                         *, confirmed_only: bool = True) -> tuple[Edge, ...]:
@@ -93,4 +94,5 @@ def build_graph(layout: Layout) -> Graph | None:
                 if (q.order == p.order + 1 and p.segment == q.segment
                         and 0.6 * pitch <= distance <= 1.4 * pitch):
                     edges.append(Edge(p.id, q.id, Confidence.INFERRED))
-    return Graph(layout.key, frozenset(by_id), tuple(edges))
+    return Graph(layout.key, frozenset(by_id), tuple(edges),
+                 tuple((p.id, p.sector) for p in layout.seats))

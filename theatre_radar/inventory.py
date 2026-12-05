@@ -34,6 +34,12 @@ class Snapshot:
 
 
 @dataclass(frozen=True)
+class Observation:
+    snapshot: Snapshot
+    layout_revision: str | None = None
+
+
+@dataclass(frozen=True)
 class Result:
     status: Status
     free: frozenset[str] = frozenset()

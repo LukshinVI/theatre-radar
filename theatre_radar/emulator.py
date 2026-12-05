@@ -6,15 +6,9 @@ from dataclasses import dataclass
 from datetime import datetime
 import json
 
-from theatre_radar.inventory import Seat, Snapshot, Status
+from theatre_radar.inventory import Observation, Seat, Snapshot, Status
 
 MAX_BYTES = 2_000_000
-
-
-@dataclass(frozen=True)
-class Observation:
-    snapshot: Snapshot
-    layout_revision: str | None = None
 
 
 @dataclass(frozen=True)

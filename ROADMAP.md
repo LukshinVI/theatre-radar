@@ -12,8 +12,11 @@
 - [x] Verify first remote CI run.
 - [x] Implement and test seat-pair adjacency on synthetic layouts.
 - [ ] Verify provider geometry semantics and bind live inventory to layout revisions.
-- [ ] Build a local provider emulator.
-- [ ] Implement catalog discovery and subscription filters.
+- [x] Build an in-process synthetic provider replay and wire decoder.
+- [ ] Exercise HTTP transport against a loopback provider emulator.
+- [x] Implement normalized in-memory catalog matching and subscription filters (synthetic data).
+- [ ] Implement live catalog discovery and provider-specific normalization.
+- [ ] Verify actual fee-inclusive pricing and layout revision semantics.
 
 ## Readiness
 - [ ] Measure resource consumption and test failure handling.

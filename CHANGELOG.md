@@ -13,4 +13,7 @@
 - Add bounded one-shot connectivity diagnostics with mocked transport tests.
 - Record initial synthetic geometry CPU measurements.
 - Verify expanded offline suite in GitHub Actions (run 2).
-- Live inventory validation remains pending.
+- Add deterministic catalog and person alias matching, shared monitoring plans, and quantity, price, sector and adjacency filters.
+- Add synthetic wire response replay and end-to-end offline tests.
+- Bind ticket filtering to layout revision and derive sectors from the same graph.
+- Live inventory validation and HTTP transport integration remain pending.

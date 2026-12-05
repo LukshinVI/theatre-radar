@@ -109,8 +109,7 @@ class ProviderFlowTests(unittest.TestCase):
                                       self.now).groups, ())
         filters = TicketFilter(sectors=frozenset({"stalls"}))
         self.assertEqual(find_options(obs, self.key, filters, self.now).groups, ())
-        self.assertEqual(find_options(obs, self.key, filters, self.now, graph=self.graph(),
-                                      sector_by_seat={"1": "stalls"}).groups, (("1",),))
+        self.assertEqual(find_options(obs, self.key, filters, self.now, graph=self.graph()).groups, (("1",),))
 
     def test_empty_options_not_sold_out(self):
         obs = decode(self.wire(), *self.key, self.now)

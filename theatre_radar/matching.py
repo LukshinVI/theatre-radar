@@ -2,9 +2,8 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from theatre_radar.emulator import Observation
-from theatre_radar.geometry import Confidence, Graph
-from theatre_radar.inventory import Status, validate
+from theatre_radar.geometry import Graph
+from theatre_radar.inventory import Observation, Status, validate
 
 
 @dataclass(frozen=True)
@@ -37,7 +36,6 @@ class Options:
 def find_options(observation: Observation, key: tuple[str, str],
                  filters: TicketFilter, now: datetime, *,
                  graph: Graph | None = None,
-                 sector_by_seat: dict[str, str] | None = None,
                  max_age: timedelta = timedelta(minutes=5)) -> Options:
     snapshot = observation.snapshot
     result = validate(snapshot, *key, now, max_age)
@@ -48,9 +46,9 @@ def find_options(observation: Observation, key: tuple[str, str],
     bound = revision is not None and graph is not None and graph.key == layout_key
     if bound and not result.free <= graph.ids:
         bound = False
+    sector_by_seat = dict(graph.sectors) if bound and filters.sectors is not None else {}
     if filters.sectors is not None and (
-        not bound or sector_by_seat is None
-        or not result.free <= sector_by_seat.keys()
+        not bound or not result.free <= sector_by_seat.keys()
     ):
         return Options(Status.AVAILABLE, reason="sector_data_unverified")
     prices = {s.id: s.price_kopecks for s in snapshot.seats}
