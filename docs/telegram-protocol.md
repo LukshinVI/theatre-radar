@@ -23,3 +23,5 @@ updates; the runner must persist it and respect Telegram's offset semantics.
 A lost screen response is not replayed automatically; /start restores navigation.
 No claim of exactly-once UI delivery. A send timeout or malformed response is
 uncertain, not proof of failure; explicit valid 429 reports the retry interval.
+
+A separate [Telegram-only HTTPS client](telegram-https.md) is available for future explicit construction. It has not been connected to a running bot; the persistent runner remains open.

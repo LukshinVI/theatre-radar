@@ -59,6 +59,7 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [x] Add an offline single-owner button workflow, persistent screens and replay rejection (#6, partial).
 - [x] Add offline durable delivery claims, safe retries, recipient cooldowns and uncertainty handling (#7, partial).
 - [x] Add offline Telegram Bot API protocol adapter and private-owner projection (#6, partial).
+- [x] Implement fixed-origin bounded Telegram-only HTTPS transport with mocked tests (#6, partial).
 - [ ] Integrate authenticated Telegram transport and user-facing notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
 - [ ] Integrate durable catalog with the planner and outbox; implement persisted polling state, retention and operational controls.
 - [ ] Verify recovery and deployment readiness.

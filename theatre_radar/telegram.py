@@ -157,7 +157,7 @@ class Telegram:
         reply = self._call("sendMessage", panel_request(self.bot.owner, panel))
         return classify_send(reply, self.bot.owner)
 
-    def poll(self, offset: int | None, now: datetime):
+    def poll(self, offset: int | None, now: datetime, *, timeout: int = 0):
         """Return (next_offset, send_results). Caller owns durable cursor/cooldown.
 
         Process trusted sorted unique updates. Advance only after local handler
@@ -166,7 +166,9 @@ class Telegram:
         """
         if offset is not None and not _integer(offset):
             raise ValueError("invalid offset")
-        params = {"limit": MAX_BATCH, "timeout": 0,
+        if type(timeout) is not int or not 0 <= timeout <= 10:
+            raise ValueError("invalid poll timeout")
+        params = {"limit": MAX_BATCH, "timeout": timeout,
                   "allowed_updates": ["message", "callback_query"]}
         if offset is not None:
             params["offset"] = offset
