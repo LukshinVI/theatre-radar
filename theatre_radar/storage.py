@@ -10,7 +10,7 @@ from theatre_radar.catalog import Subscription
 from theatre_radar.catalog_storage import CATALOG_SCHEMA
 from theatre_radar.matching import TicketFilter
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 MAX_OWNER_SUBSCRIPTIONS = 100
 SCHEMA = (
     """CREATE TABLE subscriptions (
@@ -36,6 +36,14 @@ EVENT_SCHEMA = (
         CHECK(status IN ('pending','suspended','acknowledged','cancelled')),
         FOREIGN KEY(source,performance) REFERENCES events(source,performance))""",
     "CREATE INDEX outbox_status ON outbox(status)",
+)
+
+
+BOT_SCHEMA = (
+    """CREATE TABLE bot_sessions (
+        owner TEXT PRIMARY KEY, expires TEXT NOT NULL, payload TEXT NOT NULL)""",
+    """CREATE TABLE bot_updates (
+        owner TEXT NOT NULL, id INTEGER NOT NULL, PRIMARY KEY(owner,id))""",
 )
 
 
@@ -109,7 +117,7 @@ class Store:
     """Single-writer connection; short immediate transactions, WAL for disk files.
 
     Caller must authenticate owner identity before invoking these methods.
-    Explicit v1/v2-to-v3 migration; no schema downgrade or network side effects.
+    Explicit v1/v2/v3-to-v4 migration; no schema downgrade or network side effects.
     """
     def __init__(self, path: str | Path):
         self.db = sqlite3.connect(path, timeout=5, isolation_level=None)
@@ -128,6 +136,9 @@ class Store:
                 if version in (0, 1, 2):
                     for sql in CATALOG_SCHEMA:
                         self.db.execute(sql)
+                if version in (0, 1, 2, 3):
+                    for sql in BOT_SCHEMA:
+                        self.db.execute(sql)
                     self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 elif version != SCHEMA_VERSION:
                     raise RuntimeError("unsupported schema version")
@@ -140,6 +151,16 @@ class Store:
 
     @contextmanager
     def transaction(self):
+        if self.db.in_transaction:
+            self.db.execute("SAVEPOINT store_nested")
+            try:
+                yield
+            except BaseException:
+                self.db.execute("ROLLBACK TO store_nested")
+                raise
+            finally:
+                self.db.execute("RELEASE store_nested")
+            return
         self.db.execute("BEGIN IMMEDIATE")
         try:
             yield
