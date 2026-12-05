@@ -7,9 +7,10 @@ from pathlib import Path
 import sqlite3
 
 from theatre_radar.catalog import Subscription
+from theatre_radar.catalog_storage import CATALOG_SCHEMA
 from theatre_radar.matching import TicketFilter
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 MAX_OWNER_SUBSCRIPTIONS = 100
 SCHEMA = (
     """CREATE TABLE subscriptions (
@@ -108,7 +109,7 @@ class Store:
     """Single-writer connection; short immediate transactions, WAL for disk files.
 
     Caller must authenticate owner identity before invoking these methods.
-    Explicit v1-to-v2 migration; no schema downgrade or network side effects.
+    Explicit v1/v2-to-v3 migration; no schema downgrade or network side effects.
     """
     def __init__(self, path: str | Path):
         self.db = sqlite3.connect(path, timeout=5, isolation_level=None)
@@ -123,6 +124,9 @@ class Store:
                         self.db.execute(sql)
                 if version in (0, 1):
                     for sql in EVENT_SCHEMA:
+                        self.db.execute(sql)
+                if version in (0, 1, 2):
+                    for sql in CATALOG_SCHEMA:
                         self.db.execute(sql)
                     self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 elif version != SCHEMA_VERSION:

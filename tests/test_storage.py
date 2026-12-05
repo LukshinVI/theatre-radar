@@ -103,3 +103,26 @@ class StorageTests(unittest.TestCase):
             conn.execute("PRAGMA user_version=999")
         with self.assertRaises(RuntimeError):
             Store(other)
+
+    def test_v2_migration_preserves_subscriptions_and_catalog(self):
+        from datetime import timedelta
+        from theatre_radar.catalog_storage import CatalogEvent, CatalogSnapshot, current, publish
+        from theatre_radar.storage import EVENT_SCHEMA, SCHEMA, SCHEMA_VERSION
+
+        old = Path(self.tmp.name) / "v2.db"
+        self.store.create("a", self.sub, self.filter)
+        spec = self.store.db.execute("SELECT spec FROM subscriptions").fetchone()[0]
+        with closing(sqlite3.connect(old)) as conn, conn:
+            for sql in (*SCHEMA, *EVENT_SCHEMA):
+                conn.execute(sql)
+            conn.execute("PRAGMA user_version=2")
+            conn.execute("INSERT INTO subscriptions VALUES ('a','s',1,0,?)", (spec,))
+        migrated = Store(old)
+        self.addCleanup(migrated.close)
+        self.assertEqual(migrated.db.execute("PRAGMA user_version").fetchone()[0], SCHEMA_VERSION)
+        self.assertEqual(migrated.list("a")[0].selector, self.sub)
+        now = datetime(2026, 12, 5, tzinfo=timezone.utc)
+        event = CatalogEvent("101", now + timedelta(days=1), "City", "Stage")
+        snap = CatalogSnapshot("mock", "production", "Test", now, (event,), True)
+        self.assertTrue(publish(migrated, snap, now))
+        self.assertEqual(current(migrated, "mock", "production", now), snap)
