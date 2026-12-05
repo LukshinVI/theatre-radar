@@ -75,6 +75,7 @@ class ButtonBot:
                              ("📋 Мои подписки", ["list", 0]),
                              ("📅 Календарь продаж", ["sales", 0]),
                              ("🎟 Найденные билеты", ["found"]),
+                             ("🧪 Демонстрация", ["ticket_demo"]),
                              ("📊 Состояние сервиса", ["status"])])
 
     def _page(self, now, action, page):
@@ -357,7 +358,10 @@ class ButtonBot:
                                      ("Отмена", ["sub", identity, revision])])
             self.store.delete(owner, identity, revision, now=now)
             return self._page(now, "list", 0)
-        if cmd == "found":
+        if cmd == "ticket_demo":
+            from theatre_radar.ticket_demo import run
+            text = run(now)
+        elif cmd == "found":
             text = "Реальный мониторинг отключён. Подтверждённых билетов нет."
         elif cmd == "status":
             labels = {"maly-ubs": "Малый театр", "mos-widget": "Мосбилет",
