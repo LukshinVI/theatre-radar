@@ -49,6 +49,7 @@ class Performance:
     id: str
     production_id: str
     starts_at: datetime
+    city: str | None = None  # Verified performance venue city overrides production default.
 
     @property
     def key(self) -> tuple[str, str]:
@@ -100,7 +101,7 @@ class Subscription:
         for expected, actual in (
             (self.production_id, production.id), (self.theatre_id, production.theatre_id),
             (self.work_id, production.work_id), (self.genre, production.genre),
-            (self.city, production.city),
+            (self.city, performance.city if performance.city is not None else production.city),
         ):
             if expected is not None and expected != actual:
                 return False
@@ -140,7 +141,7 @@ def monitoring_plan(productions: tuple[Production, ...],
         index.setdefault(selector, []).append(sub)
     seen = {}
     plan = {}
-    candidates_by_production: dict[str, tuple[Subscription, ...]] = {}
+    candidates_by_production: dict[tuple[str, str | None], tuple[Subscription, ...]] = {}
     for p in performances:
         if p.key in seen:
             previous = seen[p.key]
@@ -153,14 +154,16 @@ def monitoring_plan(productions: tuple[Production, ...],
         production = by_id.get(p.production_id)
         if production is None:
             continue
-        if production.id not in candidates_by_production:
+        city = p.city if p.city is not None else production.city
+        cache_key = (production.id, city)
+        if cache_key not in candidates_by_production:
             selectors = {
                 ("production_id", production.id), ("theatre_id", production.theatre_id),
                 ("work_id", production.work_id), ("genre", production.genre),
                 ("city", production.city),
             }
             selectors.update(("person_id", credit.person_id) for credit in production.credits)
-            candidates_by_production[production.id] = tuple(
+            candidates_by_production[cache_key] = tuple(
                 sub for selector in selectors for sub in index.get(selector, ())
             )
         matches = frozenset(s.id for s in candidates_by_production[production.id]

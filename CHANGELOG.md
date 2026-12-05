@@ -51,3 +51,5 @@
 - Add offline UBS event-bound replay, geometry fingerprint and change detection for returns, prices and special conditions.
 
 - Add SQLite WAL subscription persistence, optimistic owner-scoped edits, pause/resume, tombstones and rollback/reopen regressions.
+
+- Support per-performance city overrides for touring productions and scope the catalog index cache by effective city.
