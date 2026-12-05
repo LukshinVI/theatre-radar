@@ -21,7 +21,8 @@
 
 ## Preflight quality review (before target host access)
 - [x] Review current prototype and record findings in [audit report](docs/audit/2026-12-05.md).
-- [ ] Verify audit fixes and establish coverage and static-check baseline.
+- [x] Verify audit fixes and establish coverage and static-check baseline.
+- [ ] Review remaining coverage gaps and set regression thresholds.
 - [ ] Profile heterogeneous subscription filters and broad catalog selectors.
 - [ ] Run sustained synthetic tests and investigate memory growth.
 - [ ] Design and test polling policy, source-wide cooldown and failure isolation.

@@ -1,10 +1,10 @@
 import io
 import unittest
 from email.message import Message
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
 
-from theatre_radar.diagnostics import BODY_LIMIT, probe
+from theatre_radar.diagnostics import BODY_LIMIT, NoRedirect, main, probe
 
 
 class Response(io.BytesIO):
@@ -71,3 +71,21 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(result["transport"], "ERROR")
         self.assertEqual(result["inventory"], "UNKNOWN")
         self.assertNotIn("private", str(result))
+
+    def test_cli_requires_explicit_live_flag(self):
+        with patch("sys.argv", ["diagnostics", "--source", "lenkom"]), \
+             patch("theatre_radar.diagnostics.probe") as mocked, \
+             patch("sys.stderr", new_callable=io.StringIO), self.assertRaises(SystemExit):
+            main()
+        mocked.assert_not_called()
+
+    def test_cli_explicit_live_invokes_once(self):
+        with patch("sys.argv", ["diagnostics", "--source", "lenkom", "--live"]), \
+             patch("theatre_radar.diagnostics.probe", return_value={"inventory": "UNKNOWN"}) as mocked, \
+             patch("sys.stdout", new_callable=io.StringIO) as output:
+            main()
+        mocked.assert_called_once_with("lenkom")
+        self.assertIn("UNKNOWN", output.getvalue())
+
+    def test_no_redirect_handler(self):
+        self.assertIsNone(NoRedirect().redirect_request(None, None, 302, "", {}, "https://example.invalid"))

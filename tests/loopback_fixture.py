@@ -15,9 +15,10 @@ def serve(respond):
                 return
             status, body, headers = respond(tuple(unquote(x) for x in path[2:]))
             self.send_response(status)
-            for name, value in headers.items():
+            fields = tuple(headers.items()) if isinstance(headers, dict) else tuple(headers)
+            for name, value in fields:
                 self.send_header(name, str(value))
-            if "Content-Length" not in headers:
+            if not any(name.lower() == 'content-length' for name, _ in fields):
                 self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             try:

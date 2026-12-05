@@ -111,3 +111,27 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             monitoring_plan((self.p,), (replace(self.show, starts_at=before),
                             replace(self.show, starts_at=after)), (sub,), before)
+
+    def test_seeded_index_equivalence(self):
+        import random
+        rng = random.Random(261205)
+        productions = tuple(Production(f"p{i}", f"t{i%4}", f"w{i%7}", str(i),
+                           (Credit(f"d{i%5}", "director"),),
+                           f"g{i%2}", "moscow") for i in range(40))
+        shows = tuple(Performance("mock", str(i), p.id, self.now + timedelta(days=i%8+1))
+                      for i, p in enumerate(productions))
+        subs = []
+        for i in range(250):
+            p = rng.choice(productions)
+            selectors = {"production_id": p.id, "theatre_id": p.theatre_id,
+                         "work_id": p.work_id, "person_id": p.credits[0].person_id,
+                         "genre": p.genre, "city": p.city}
+            chosen = {k: selectors[k] for k in rng.sample(list(selectors), rng.randint(1, 3))}
+            subs.append(Subscription(str(i), **chosen, enabled=bool(i%5),
+                        weekdays=frozenset(rng.sample(range(7), rng.randint(1, 7)))))
+        expected = {}
+        for p, show in zip(productions, shows):
+            ids = frozenset(s.id for s in subs if s.matches(p, show, self.now))
+            if ids:
+                expected[show.key] = ids
+        self.assertEqual(monitoring_plan(productions, shows, tuple(subs), self.now), expected)

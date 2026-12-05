@@ -26,3 +26,4 @@
 - Live inventory validation, sustained operation and production capacity verification remain pending.
 - Record prototype audit and harden inventory freshness, UTC ordering, adjacency confidence, layout binding, input contracts and HTTP framing.
 - Configure development-only lint and branch coverage checks.
+- Add direct HTTP framing, CLI safety, missing host metrics and seeded catalog equivalence regressions.

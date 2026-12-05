@@ -70,3 +70,14 @@ class LoopbackTests(unittest.TestCase):
         with serve(lambda key: (503, b"", {})) as port:
             pass
         self.assertEqual(fetch(port, self.key, self.now).snapshot.failure, Status.ERROR)
+
+    def test_conflicting_http_framing_is_rejected(self):
+        body = self.payload()
+        for fields in (
+            (("Content-Type", "application/json"), ("Content-Length", str(len(body))),
+             ("Content-Length", str(len(body) + 1))),
+            (("Content-Type", "application/json"), ("Content-Length", str(len(body))),
+             ("Transfer-Encoding", "chunked")),
+        ):
+            with self.subTest(fields=fields):
+                self.assertEqual(self.status((200, body, fields)), Status.UNKNOWN)
