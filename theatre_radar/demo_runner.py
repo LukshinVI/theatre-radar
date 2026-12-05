@@ -7,6 +7,8 @@ delivery is connected here.
 from datetime import datetime, timedelta, timezone
 
 from theatre_radar.delivery import Outcome
+from theatre_radar import sales_reminders as rem
+from theatre_radar.button_bot import Panel
 from theatre_radar.telegram import Telegram, _document, _integer, _mapping
 
 OFFSET_AGE = timedelta(days=1)
@@ -131,4 +133,10 @@ class DemoRunner:
             # Do not shorten or clear a provider-imposed hold.
             if self._ready(self.clock()):
                 self._set("ready", self._cooldown(FAILURE_DELAY))
+        if self._ready(self.clock()):
+            reminder = rem.claim(self.store, str(self.bot.owner), self.clock())
+            if reminder is not None:
+                result = self.api.send(Panel(rem.message(reminder)))
+                rem.finish(self.store, str(self.bot.owner), reminder, result.outcome)
+                results += (result,)
         return results

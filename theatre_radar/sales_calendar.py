@@ -131,6 +131,8 @@ def edit(store, owner, identity, revision, opens_at, period, url, now):
                 (*values, owner, identity, revision))
         except sqlite3.IntegrityError:
             raise CalendarConflict("duplicate calendar record") from None
+        from theatre_radar.sales_reminders import clear
+        clear(store, owner, identity, revision+1, same_time=old.opens_at == _instant(opens_at))
         return get(store, owner, identity, revision+1)
 
 

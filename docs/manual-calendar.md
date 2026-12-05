@@ -21,3 +21,5 @@ editable through local configuration and manual record correction respectively.
 The calendar has a local bound of 200 records per owner and rejects duplicate
 target/time/period records. New or corrected opening dates must be in the
 next two years. No source requests or real inventory notifications.
+
+See [sales reminders](sales-reminders.md) for the later opt-in reminder scheduling. No inventory access is enabled.
