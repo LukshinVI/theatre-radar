@@ -22,4 +22,5 @@
 - Verify 53 tests on Python 3.10 and 3.12; both synthetic capacity runs succeeded.
 - Record public source research and unresolved access gates; distinguish DNS, TLS and timeout failures.
 - Add read-only host resource preflight and target verification instructions.
+- Verify 57 tests on Python 3.10 and 3.12 and rerun synthetic capacity profiles.
 - Live inventory validation, sustained operation and production capacity verification remain pending.

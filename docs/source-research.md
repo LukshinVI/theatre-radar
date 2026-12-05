@@ -14,6 +14,8 @@ Reviewed 2026-12-05 using public web pages. This is a dated evidence record, not
 
 The Vakhtangov [repertoire change notice](https://vakhtangov.ru/news/vnimanie-izmeneniya-v-repertuare/) describes returned tickets becoming available through the theatre. This supports the product use case, not an inventory API claim.
 
+The Lenkom widget link carries event ID 68564 and performance ID 60587506. The linked page has a 2027 visible heading but a 2026 HTML title in the web reader. Treat metadata conflicts as unresolved; require a verified source identity and timestamp rather than inferring the year from the page title.
+
 ## Direct execution constraint
 
 A single DNS resolution attempt per host in the current development sandbox failed with gaierror (-3) for lenkom.ru, www.maly.ru, vakhtangov.ru, tickets-external.mos.ru and bolshoi.ru. The web reader could retrieve public repertoire pages but not the Mosbilet widget. These are execution-environment limitations; they do not prove the hosts are inaccessible from the deployment target.
