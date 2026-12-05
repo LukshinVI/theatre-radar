@@ -65,6 +65,7 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [x] Add private manually maintained sales calendar with owner-scoped edits (#26).
 - [x] Add opt-in manual sale-opening reminders (#28).
 - [x] Expose optional date, weekday, city and sector subscription filters (#30).
+- [x] Add an isolated synthetic ticket-return demonstration (#32).
 - [ ] Add verified operator recovery for the private demo.
 - [ ] Integrate authenticated Telegram transport and user-facing notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
 - [ ] Integrate durable catalog with the planner and outbox; implement persisted polling state, retention and operational controls.

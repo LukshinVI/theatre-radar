@@ -48,3 +48,5 @@ was performed. Calendar content, additional filters, backup/restore and
 integrated demo acceptance remain separate work.
 
 See [manual calendar](manual-calendar.md) for the later owner-maintained calendar UI. Automatic reminders remain separate.
+
+The [synthetic ticket demonstration](ticket-demo.md) is available on request from the menu and uses only an isolated in-memory database.
