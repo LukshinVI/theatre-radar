@@ -9,6 +9,8 @@ from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener, getproxies
 
+from theatre_radar.source_access import require_live_access
+
 SOURCES = {
     'lenkom': 'https://lenkom.ru/shows/yunona-i-avos',
     'mos-widget': 'https://tickets-external.mos.ru/widget/wv2/ticket-selection?agentId=museum141_notmos&eventId=68564&performanceId=60587506&system_name=lenkom',
@@ -32,6 +34,11 @@ def probe(source: str, *, opener=None) -> dict:
               'inventory': 'UNKNOWN'}
     wall, cpu = time.monotonic(), time.process_time()
     if opener is None:
+        try:
+            require_live_access(source)
+        except PermissionError:
+            report.update(transport='ACCESS_HOLD', wall_ms=0, cpu_ms=0)
+            return report
         # Do not silently use or bypass an environment-configured proxy.
         if any(value for kind, value in getproxies().items() if kind != 'no'):
             report.update(transport='PROXY_CONFIGURED', wall_ms=0, cpu_ms=0)

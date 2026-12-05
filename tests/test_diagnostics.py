@@ -91,7 +91,8 @@ class DiagnosticTests(unittest.TestCase):
         self.assertIsNone(NoRedirect().redirect_request(None, None, 302, "", {}, "https://example.invalid"))
 
     def test_environment_proxy_stops_before_transport(self):
-        with patch("theatre_radar.diagnostics.getproxies",
+        with patch("theatre_radar.diagnostics.require_live_access"), \
+             patch("theatre_radar.diagnostics.getproxies",
                    return_value={"https": "http://secret:password@example.invalid:8080"}), \
              patch("theatre_radar.diagnostics.build_opener") as build:
             report = probe("lenkom")
@@ -102,7 +103,8 @@ class DiagnosticTests(unittest.TestCase):
         self.assertNotIn("password", str(report))
 
     def test_no_proxy_uses_explicit_direct_handler(self):
-        with patch("theatre_radar.diagnostics.getproxies", return_value={"no": "localhost"}), \
+        with patch("theatre_radar.diagnostics.require_live_access"), \
+             patch("theatre_radar.diagnostics.getproxies", return_value={"no": "localhost"}), \
              patch("theatre_radar.diagnostics.build_opener") as build:
             build.return_value.open.return_value = Response(b"ok")
             report = probe("lenkom")

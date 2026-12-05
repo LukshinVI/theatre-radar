@@ -12,6 +12,7 @@ Before opening a change, check the roadmap and architecture documentation. Keep 
 - Distinguish inferred seat adjacency from confirmed adjacency.
 - Keep provider-specific behavior inside adapters.
 - Use synthetic fixtures; do not load-test external providers.
+- All external provider requests remain on hold until endpoint-specific access is authorized. Never override the source access gate with a real network-backed test fixture.
 - Keep runtime deterministic; avoid unnecessary dependencies and paid external APIs.
 - Verify third-party licensing before incorporating code.
 - Run relevant tests before publishing changes and report actual results with reproducible commands.
