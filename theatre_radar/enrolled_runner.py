@@ -2,7 +2,7 @@
 from dataclasses import replace
 from datetime import datetime, timezone
 
-from theatre_radar import sales_reminders as rem
+from theatre_radar import reminder_history as history, sales_reminders as rem
 from theatre_radar.button_bot import Panel
 from theatre_radar.demo_runner import Runtime
 from theatre_radar.enrollment import Enrollment
@@ -79,6 +79,9 @@ class EnrolledRunner(Runtime):
         self._empty = False
         with store.transaction():
             store.db.execute("INSERT OR IGNORE INTO enrollment_runtime VALUES (1,NULL,NULL,'ready',NULL)")
+            store.db.execute(
+                "UPDATE sale_reminders SET phase='uncertain' WHERE calendar_owner=? AND phase='sending'",
+                (self.policy.calendar_owner,))
 
     def _call(self, method, params):
         if method == "sendMessage" and not self.api._allowed(params.get("chat_id")):
@@ -91,9 +94,15 @@ class EnrolledRunner(Runtime):
             return ()
         owner = str(recipient)
         calendar_owner = self.policy.calendar_owner
-        reminder = rem.claim(self.store, owner, self.clock(), calendar_owner=calendar_owner)
-        if reminder is None:
-            return ()
+        with self.store.transaction():
+            now = self.clock()
+            reminder = rem.claim(self.store, owner, now, calendar_owner=calendar_owner)
+            if reminder is None:
+                return ()
+            attempt = history.begin(self.store, owner, reminder, now)
         result = self.api.send(Panel(rem.message(reminder)), owner=recipient)
-        rem.finish(self.store, owner, reminder, result.outcome, calendar_owner=calendar_owner)
+        with self.store.transaction():
+            if not rem.finish(self.store, owner, reminder, result.outcome, calendar_owner=calendar_owner):
+                raise RuntimeError("missing reminder claim")
+            history.finish(self.store, owner, attempt, result.outcome)
         return (result,)

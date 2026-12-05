@@ -47,12 +47,13 @@ def _read_config(path):
     return data
 
 
-def load_config(path):
+def load_config(path, *, identity_key="owner"):
     try:
         data = json.loads(_read_config(path).decode("utf-8"), object_pairs_hook=_unique)
-        if not isinstance(data, dict) or set(data) != {"owner", "token", "targets"}:
+        if (identity_key not in ("owner", "admin") or not isinstance(data, dict)
+                or set(data) != {identity_key, "token", "targets"}):
             raise ValueError()
-        owner, token, raw = data["owner"], data["token"], data["targets"]
+        owner, token, raw = data[identity_key], data["token"], data["targets"]
         if (type(owner) is not int or not 1 <= owner < 2**63
                 or not isinstance(token, str) or not TOKEN.fullmatch(token)
                 or not 1 <= int(token.split(":", 1)[0]) < 2**63
