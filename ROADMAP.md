@@ -70,6 +70,7 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [x] Add integrated offline private demo acceptance and accelerated disk-backed profile (#36).
 - [x] Add offline separate admin/recipient UI and bounded structured activity (#40).
 - [x] Add fixed two-role protocol routing and shared persistent runtime (#42).
+- [x] Add offline single-recipient invitation and revocation policy (#44).
 - [ ] Integrate enrollment/revocation and role launcher (#39).
 - [ ] Verify target-host limits and actual Telegram-only smoke after explicit approval.
 - [ ] Add verified operator recovery for the private demo.

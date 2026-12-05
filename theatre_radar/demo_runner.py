@@ -57,6 +57,8 @@ class DemoRunner:
             self.api = Telegram(bot, self._call, additional_bots=(admin_bot,))
         self._empty = False
         with self.store.transaction():
+            if self.store.db.execute("SELECT 1 FROM demo_enrollment").fetchone() is not None:
+                raise ValueError("enrollment requires a dedicated role runner")
             existing = self.store.db.execute("SELECT 1 FROM demo_runtime WHERE singleton=1").fetchone()
             binding = self.store.db.execute("SELECT admin FROM demo_role_binding WHERE singleton=1").fetchone()
             expected = None if admin_bot is None else (admin_bot.owner,)
