@@ -1,0 +1,30 @@
+name: Synthetic endurance
+on:
+  push:
+    paths:
+      - 'benchmarks/heterogeneous.py'
+      - 'benchmarks/soak.py'
+      - '.github/workflows/endurance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Heterogeneous profiles
+        run: |
+          python -m benchmarks.heterogeneous --performances 20 --subscriptions 100
+          python -m benchmarks.heterogeneous --performances 100 --subscriptions 1000
+          python -m benchmarks.heterogeneous --performances 500 --subscriptions 10000
+      - name: Accelerated repeated cycles
+        run: python -m benchmarks.soak --cycles 2000 --performances 100
