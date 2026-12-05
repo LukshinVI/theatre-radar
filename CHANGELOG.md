@@ -38,3 +38,6 @@
 - Record prototype security review and conditional preflight Go/No-Go; retain production NO-GO.
 - Reject ambient proxy configuration before a diagnostic, bound synthetic seat count and identifiers, and add adversarial decoder regressions.
 - Record product acceptance scenarios and test independent price filters, pause and repertoire discovery offline.
+
+- Add Python 3.14 CI compatibility checks.
+- Add offline UBS event-summary decoder with synthetic contract regressions; keep seat-level inventory and access gates open.
