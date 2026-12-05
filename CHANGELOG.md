@@ -8,4 +8,8 @@
 - Consolidate engineering guidelines in CONTRIBUTING.md.
 - Consolidate inventory validation and in-memory state transitions; remove the legacy permissive validation path from the published implementation.
 - Add offline regression tests and CI configuration for Python 3.10 and 3.12.
-- Connectivity diagnostics, geometry, live inventory validation and first remote CI result remain pending.
+- Verify initial GitHub Actions run.
+- Add conservative seat-pair adjacency with explicit confidence and layout revision checks.
+- Add bounded one-shot connectivity diagnostics with mocked transport tests.
+- Record initial synthetic geometry CPU measurements.
+- Live inventory validation and expanded remote CI verification remain pending.

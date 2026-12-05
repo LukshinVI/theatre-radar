@@ -7,10 +7,11 @@
 
 ## Prototype
 - [x] Consolidate and import the inventory contract and in-memory state machine.
-- [ ] Import and harden connectivity diagnostics.
+- [x] Import and harden one-shot connectivity diagnostics (mocked transport tests).
 - [x] Add offline unit tests and CI configuration.
-- [ ] Verify first remote CI run.
-- [ ] Implement and test seat adjacency.
+- [x] Verify first remote CI run.
+- [x] Implement and test seat-pair adjacency on synthetic layouts.
+- [ ] Verify provider geometry semantics and bind live inventory to layout revisions.
 - [ ] Build a local provider emulator.
 - [ ] Implement catalog discovery and subscription filters.
 
