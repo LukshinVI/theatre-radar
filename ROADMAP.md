@@ -9,7 +9,8 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [x] Observe a flat real seat scheme and reconcile aggregate price-category counts; add offline research decoder.
 - [x] Implement offline event-bound UBS capture replay and detect observed inventory/price changes.
 - [x] Review published UBS access agreement and record a NO-GO for scheduled UI access.
-- [ ] Obtain permitted source access and verify production inventory semantics.
+- [x] Review published terms and documented access for candidate providers ([matrix](docs/provider-access-matrix.md), #14).
+- [ ] Obtain permitted source access and verify production inventory semantics. All live collection remains disabled; no UBS inventory API requests pending clarification.
 - [ ] Confirm source contracts, freshness and sold-out semantics.
 
 ## Prototype

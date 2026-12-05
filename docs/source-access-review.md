@@ -42,3 +42,7 @@ No partner outreach, credentials, purchase, paid service, live polling or target
 ## UBS-specific follow-up
 
 See [Maly / UBS access decision](ubs-access-decision.md). The published UBS agreement contains restrictions on automated monitoring; scheduled UI access is NO-GO pending explicit authorization or an approved alternative. Earlier technical evidence does not supersede this restriction.
+
+## Cross-provider terms review
+
+See the [provider access matrix](provider-access-matrix.md) for updated agreement clauses and API-specific decisions. No inventory provider is cleared for automated access. UBS inventory API calls, including one-shot diagnostics, remain on hold pending operator clarification.
