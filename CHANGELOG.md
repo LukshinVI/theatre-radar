@@ -45,3 +45,5 @@
 - Extend offline UBS summary validation for the observed positive aggregate status; reject inconsistent flags/counts without inferring seat-level inventory.
 
 - Add offline UBS flat-scheme research decoder with category reconciliation and special-seat flags; retain raw prices and fail-closed production gates.
+
+- Record private real-scheme replay and add conservative offline horizontal/vertical inferred-pair analysis with synthetic tests.
