@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from uuid import uuid4
 
-from theatre_radar import sales_calendar as cal
+from theatre_radar import sales_calendar as cal, sales_reminders as rem
 from theatre_radar.bot_commands import ADJACENCY, Target, _line, _positive
 from theatre_radar.matching import TicketFilter
 from theatre_radar.source_access import state
@@ -133,10 +133,16 @@ class ButtonBot:
 
     def _sale_detail(self, now, sale):
         elapsed = "\nДата прошла; статус продаж неизвестен." if sale.opens_at <= now else ""
+        reminder_buttons = []
+        if sale.opens_at > now:
+            active = rem.active(self.store, str(self.owner), sale.id, sale.revision)
+            if active or rem.can_enable(self.store, str(self.owner), sale, now):
+                reminder_buttons = [("Отключить напоминания" if active else "Включить напоминания",
+                                     ["sale_remind", sale.id, sale.revision])]
         return self._render(now, f"{sale.label}\nНачало продаж: {sale.opens_at:%d.%m.%Y %H:%M} МСК\n"
                             f"{sale.period}\nИсточник: внесено вручную; не подтверждает наличие билетов."
                             + elapsed + ("\n"+sale.url if sale.url else ""),
-                            [("Исправить", ["sale_edit", sale.id, sale.revision]),
+                            reminder_buttons + [("Исправить", ["sale_edit", sale.id, sale.revision]),
                              ("Удалить объявление", ["sale_delete", sale.id, sale.revision]),
                              ("Назад", ["sales", 0])])
 
@@ -190,6 +196,10 @@ class ButtonBot:
             return self._render(now, "Объявление сохранено.",
                                 [("Календарь продаж", ["sales", 0]), ("Главное меню", ["menu"])])
         sale = cal.get(self.store, owner, *args)
+        if cmd == "sale_remind":
+            rem.set_enabled(self.store, owner, sale.id, sale.revision,
+                            not rem.active(self.store, owner, sale.id, sale.revision), now)
+            return self._sale_detail(now, sale)
         if cmd == "sale_view":
             return self._sale_detail(now, sale)
         if cmd == "sale_edit":

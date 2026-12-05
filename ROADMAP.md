@@ -63,7 +63,8 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [x] Add durable single-step Telegram demo runner state, checkpoints and cooldowns (#22).
 - [x] Add an explicit private Telegram demo launcher with local state lock and configuration (#24).
 - [x] Add private manually maintained sales calendar with owner-scoped edits (#26).
-- [ ] Add reminder scheduling and verified operator recovery for the private demo.
+- [x] Add opt-in manual sale-opening reminders (#28).
+- [ ] Add verified operator recovery for the private demo.
 - [ ] Integrate authenticated Telegram transport and user-facing notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
 - [ ] Integrate durable catalog with the planner and outbox; implement persisted polling state, retention and operational controls.
 - [ ] Verify recovery and deployment readiness.
