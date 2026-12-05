@@ -65,3 +65,5 @@
 - Verify the command-to-SQLite-to-notification-intent scenario across returns, overlapping filters, edits, failure and restart using synthetic normalized inventory.
 
 - Record explicit NO-GO for scheduled UBS UI access pending provider authorization; preserve offline development and approved alternative-source research.
+
+- Add SQLite v3 durable offline catalog snapshots, explicit failed-observation handling, timezone-aware venue metadata and historical event identity protection. Live importer remains blocked.

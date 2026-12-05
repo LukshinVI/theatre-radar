@@ -23,7 +23,8 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [x] Exercise HTTP transport against a loopback provider emulator.
 - [x] Implement normalized in-memory catalog matching and subscription filters (synthetic data).
 - [x] Implement Maly/UBS request planning and event-ID discovery with injected offline transport.
-- [ ] Verify and implement live catalog discovery, date/city metadata and permitted network transport.
+- [x] Add offline durable verified catalog snapshots and event ownership checks.
+- [ ] Verify and implement authorized live catalog discovery, date/city binding and permitted network transport.
 - [ ] Verify actual fee-inclusive pricing and layout revision semantics.
 
 ## Preflight quality review (before target host access)
@@ -54,7 +55,7 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [x] Implement offline transactional normalized event state, eligibility reconciliation and versioned notification intents.
 - [x] Implement offline Russian-language subscription command handler with owner/revision guards.
 - [ ] Integrate authenticated Telegram transport, send leases/retries and user-facing notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
-- [ ] Implement durable catalog, polling state, retention and operational controls.
+- [ ] Integrate durable catalog with the planner and outbox; implement persisted polling state, retention and operational controls.
 - [ ] Verify recovery and deployment readiness.
 
 Live inventory verification is a blocking gate for production. No deployment is authorized by this roadmap.
