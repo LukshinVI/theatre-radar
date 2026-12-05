@@ -12,6 +12,10 @@ Before opening a change, check the roadmap and architecture documentation. Keep 
 - Distinguish inferred seat adjacency from confirmed adjacency.
 - Keep provider-specific behavior inside adapters.
 - Use synthetic fixtures; do not load-test external providers.
+- Keep runtime deterministic; avoid unnecessary dependencies and paid external APIs.
+- Verify third-party licensing before incorporating code.
+- Run relevant tests before publishing changes and report actual results with reproducible commands.
+- Do not deploy before the readiness gates in the roadmap are met.
 
 ## Pull requests
 
