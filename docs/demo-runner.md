@@ -29,3 +29,5 @@ and dedicated bot, a secret configuration, monotonic scheduling, graceful
 shutdown, and reviewed administrative recovery. No provider polling, real
 inventory notification, Telegram token or live call is enabled. Calendar and
 demo content remain separate work.
+
+See [private demo launcher](demo-service.md) for the later exclusive local state lock, configuration and paced loop. Actual deployment and administrative recovery remain open.

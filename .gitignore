@@ -9,3 +9,6 @@ local-reports/
 .coverage.*
 htmlcov/
 .ruff_cache/
+
+demo-config.json
+demo.lock
