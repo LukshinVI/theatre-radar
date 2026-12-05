@@ -55,3 +55,5 @@
 - Support per-performance city overrides for touring productions and scope the catalog index cache by effective city.
 
 - Add SQLite v2 migration, persisted normalized event state, owner-scoped eligibility, transactional intent reconciliation and synthetic acknowledgement with revision/freshness checks.
+
+- Verify 127 tests across Python 3.10, 3.12 and 3.14, static checks and 98% combined statement/branch coverage; synthetic capacity run passed. Document remaining production gates.

@@ -9,6 +9,6 @@ Target behavior for a future Telegram interface. Not a deployed feature list.
 5. Notify only when validated inventory satisfies the current subscription; show theatre, performance, time, price semantics, seat details, adjacency evidence, observation timestamp and validated purchase URL. A ticket may be sold before checkout; no purchase, hold or guarantee by the bot.
 6. Isolate multiple users, avoid duplicate delivery across overlapping subscriptions, prevent forged or stale callback actions, and handle restarts/outbox retries without claiming exactly-once Telegram delivery.
 
-The new offline acceptance scenario exercises independent filter changes, pausing and discovery of a new matching performance using the existing catalog/filter functions. It does not exercise Telegram, persisted edits, notification deduplication, user authorization, actual inventory or price-change event detection. Those are implementation and acceptance gates.
+The initial offline catalog acceptance scenario exercises independent filter changes, pausing and discovery of a new matching performance using the catalog/filter functions.
 
 Offline SQLite CRUD and transactional reconciliation now exercise persisted owner-scoped edits, price changes, pause/resume, overlapping subscriptions, known sold-out/return transitions and recovery from source failures. No live provider promotion, authenticated callbacks, Telegram send/receipt, or preferred-adjacency fallback has been enabled. See [event state](event-state.md) for the explicit initial coalescing and replay policy.

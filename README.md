@@ -10,7 +10,7 @@ The goal is to replace repeated manual searches with subscriptions to production
 
 The design prioritizes reliable inventory detection, conservative interpretation of source failures, and low operational overhead.
 
-> Research stage. Live ticket inventory has not yet been verified. No production service is deployed.
+> Research and offline prototype. Real UBS aggregate and flat seat-scheme responses have been inspected; production source validation and permission remain open. No production service is deployed.
 
 ## What is interesting here
 
@@ -39,7 +39,7 @@ flowchart TD
     F --> I
 ```
 
-The diagram represents the target architecture, not deployed components. Python, SQLite and HTTP-first collection are the proposed baseline. Browser automation is optional and subject to provider rules.
+The diagram represents the target architecture, not deployed components. Python and SQLite are implemented offline; HTTP-first collection is the proposed live baseline. Browser automation is optional and subject to provider rules.
 
 Details: [Architecture](docs/architecture.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
@@ -59,7 +59,11 @@ The consolidated inventory contract and in-memory state machine are implemented 
 python -m unittest discover -v
 ```
 
-The offline suite covers inventory validation, in-memory state, conservative seat adjacency and one-shot connectivity diagnostics. The prototype now also contains normalized catalog matching, an in-process synthetic provider and subscription ticket filters ([details](docs/catalog-and-subscriptions.md)). The preceding geometry suite passed 29 test methods locally, including parameterized subtests. The expanded suite passed all 85 tests on Python 3.10 and 3.12, plus static checks and 97% combined statement/branch coverage ([run 18](https://github.com/LukshinVI/theatre-radar/actions/runs/47505389624)). See the [prototype audit](docs/audit/2026-12-05.md) for fixes, evidence and unresolved risks. Loopback HTTP integration and five synthetic capacity profiles also passed ([capacity run 2](https://github.com/LukshinVI/theatre-radar/actions/runs/47500713556)); see [capacity results](benchmarks/capacity-results.md). The initial remote CI run succeeded ([run 1](../../actions/runs/47499394941)); the expanded suite also passed ([run 2](../../actions/runs/47499789790)). See [inventory contract](docs/inventory-contract.md), [seat adjacency](docs/seat-adjacency.md), [connectivity diagnostics](docs/connectivity.md) and [synthetic benchmark](benchmarks/README.md). The offline [polling admission policy](docs/polling-policy.md) models source-wide cooldown, concurrency limits and failure isolation without starting network requests or background tasks. [Heterogeneous and accelerated endurance results](benchmarks/endurance-results.md) are available; sustained integrated operation remains unverified. Public source feasibility findings and unresolved access gates are recorded in [source research](docs/source-research.md) and the [updated access review](docs/source-access-review.md). A read-only [target preflight](docs/target-preflight.md) is available. Live provider adapters, persistent state and notifications are not yet implemented. Production readiness requires verified live inventory, permitted access, target-host resource measurements and recovery tests.
+The verified offline suite passed **127 tests** on Python 3.10, 3.12 and 3.14, with static checks and 98% combined statement/branch coverage ([CI run 47513568579](https://github.com/LukshinVI/theatre-radar/actions/runs/47513568579)). Synthetic capacity checks also passed ([run 47513568515](https://github.com/LukshinVI/theatre-radar/actions/runs/47513568515)). These are development results, not production measurements.
+
+Implemented offline components: [inventory contract](docs/inventory-contract.md), [catalog and subscription matching](docs/catalog-and-subscriptions.md), [seat adjacency](docs/seat-adjacency.md), [UBS aggregate research](docs/ubs-summary.md), [UBS seat-scheme research and replay](docs/ubs-scheme.md), [polling admission](docs/polling-policy.md), [SQLite subscriptions](docs/storage.md) and [transactional event state and notification intents](docs/event-state.md).
+
+See the [prototype audit](docs/audit/2026-12-05.md), [capacity results](benchmarks/capacity-results.md), [endurance results](benchmarks/endurance-results.md), [source research](docs/source-research.md), [access review](docs/source-access-review.md) and [target preflight](docs/target-preflight.md). Automated source collection, durable catalog discovery, authenticated Telegram transport, delivery retries, full recovery, retention and production resource verification remain open. No raw captured provider responses are published.
 
 ## License
 

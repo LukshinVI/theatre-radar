@@ -5,7 +5,8 @@
 - [x] Record public source discovery and documented integration paths.
 - [x] Observe and decode a real provider event-summary schema offline (sold-out and available cases).
 - [x] Observe a flat real seat scheme and reconcile aggregate price-category counts; add offline research decoder.
-- [ ] Verify permitted source access and real inventory.
+- [x] Implement offline event-bound UBS capture replay and detect observed inventory/price changes.
+- [ ] Verify permitted source access and production inventory semantics.
 - [ ] Confirm source contracts, freshness and sold-out semantics.
 
 ## Prototype
@@ -48,7 +49,7 @@
 - [x] Implement offline persistent owner-scoped subscription CRUD with revision checks and pause/resume.
 - [x] Implement offline transactional normalized event state, eligibility reconciliation and versioned notification intents.
 - [ ] Integrate authenticated Telegram transport, send leases/retries and user-facing notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
-- [ ] Implement persistent state and operational controls.
+- [ ] Implement durable catalog, polling state, retention and operational controls.
 - [ ] Verify recovery and deployment readiness.
 
 Live inventory verification is a blocking gate for production. No deployment is authorized by this roadmap.
