@@ -67,3 +67,5 @@
 - Record explicit NO-GO for scheduled UBS UI access pending provider authorization; preserve offline development and approved alternative-source research.
 
 - Add SQLite v3 durable offline catalog snapshots, explicit failed-observation handling, timezone-aware venue metadata and historical event identity protection. Live importer remains blocked.
+
+- Add SQLite v5 offline delivery lifecycle with claim fencing, fresh-revision checks, bounded safe retries and persistent uncertain-send holds; no real outbound transport.

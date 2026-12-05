@@ -57,7 +57,8 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [x] Implement offline transactional normalized event state, eligibility reconciliation and versioned notification intents.
 - [x] Implement offline Russian-language subscription command handler with owner/revision guards.
 - [x] Add an offline single-owner button workflow, persistent screens and replay rejection (#6, partial).
-- [ ] Integrate authenticated Telegram transport, send leases/retries and user-facing notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
+- [x] Add offline durable delivery claims, safe retries, recipient cooldowns and uncertainty handling (#7, partial).
+- [ ] Integrate authenticated Telegram transport and user-facing notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
 - [ ] Integrate durable catalog with the planner and outbox; implement persisted polling state, retention and operational controls.
 - [ ] Verify recovery and deployment readiness.
 
