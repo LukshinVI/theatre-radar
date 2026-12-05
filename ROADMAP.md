@@ -19,7 +19,8 @@
 - [x] Build an in-process synthetic provider replay and wire decoder.
 - [x] Exercise HTTP transport against a loopback provider emulator.
 - [x] Implement normalized in-memory catalog matching and subscription filters (synthetic data).
-- [ ] Implement live catalog discovery and provider-specific normalization.
+- [x] Implement Maly/UBS request planning and event-ID discovery with injected offline transport.
+- [ ] Verify and implement live catalog discovery, date/city metadata and permitted network transport.
 - [ ] Verify actual fee-inclusive pricing and layout revision semantics.
 
 ## Preflight quality review (before target host access)
