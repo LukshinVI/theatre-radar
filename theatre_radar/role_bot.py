@@ -38,6 +38,7 @@ class RoleBot(ButtonBot):
                 or admin == recipient or actor not in (admin,recipient)):
             raise ValueError("invalid role identities")
         super().__init__(store, targets, actor)
+        self.admin_id = admin
         self.admin = actor == admin
         self.recipient = str(recipient)
         # One recipient in this private demo. Calendar and reminder rows

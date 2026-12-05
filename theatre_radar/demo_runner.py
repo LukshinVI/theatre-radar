@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from theatre_radar.delivery import Outcome
 from theatre_radar import sales_reminders as rem
 from theatre_radar.button_bot import Panel
+from theatre_radar.role_bot import RoleBot
 from theatre_radar.telegram import MAX_BATCH, Reply, Telegram, _document, _integer, _mapping
 
 OFFSET_AGE = timedelta(days=1)
@@ -34,7 +35,7 @@ class DemoRunner:
     launcher must derive it from the configured token, never from an update.
     """
 
-    def __init__(self, bot, bot_id: int, transport, *, clock=None, batch_limit=MAX_BATCH):
+    def __init__(self, bot, bot_id: int, transport, *, clock=None, batch_limit=MAX_BATCH, admin_bot=None):
         if not _integer(bot_id, 1):
             raise ValueError("invalid bot identity")
         if type(batch_limit) is not int or not 1 <= batch_limit <= MAX_BATCH:
@@ -44,9 +45,23 @@ class DemoRunner:
         self.store = bot.store
         self.transport = transport
         self.clock = clock or (lambda: datetime.now(timezone.utc))
-        self.api = Telegram(bot, self._call)
+        if admin_bot is None:
+            if isinstance(bot, RoleBot):
+                raise ValueError("role runner requires admin")
+            self.api = Telegram(bot, self._call)
+        else:
+            if (not isinstance(bot, RoleBot) or not isinstance(admin_bot, RoleBot)
+                    or bot.admin or not admin_bot.admin or bot.admin_id != admin_bot.owner
+                    or bot.recipient != str(bot.owner) or admin_bot.recipient != bot.recipient):
+                raise ValueError("invalid role handlers")
+            self.api = Telegram(bot, self._call, additional_bots=(admin_bot,))
         self._empty = False
         with self.store.transaction():
+            existing = self.store.db.execute("SELECT 1 FROM demo_runtime WHERE singleton=1").fetchone()
+            binding = self.store.db.execute("SELECT admin FROM demo_role_binding WHERE singleton=1").fetchone()
+            expected = None if admin_bot is None else (admin_bot.owner,)
+            if existing is not None and binding != expected:
+                raise ValueError("demo role binding mismatch")
             self.store.db.execute(
                 """INSERT OR IGNORE INTO demo_runtime
                    VALUES (1,?,?,NULL,NULL,'ready',NULL)""", (bot_id, bot.owner))
@@ -54,6 +69,8 @@ class DemoRunner:
                 "SELECT bot_id,owner FROM demo_runtime WHERE singleton=1").fetchone()
             if identity != (bot_id, bot.owner):
                 raise ValueError("demo database identity mismatch")
+            if existing is None and admin_bot is not None:
+                self.store.db.execute("INSERT INTO demo_role_binding VALUES (1,?)", expected)
 
     def status(self):
         return self.store.db.execute(

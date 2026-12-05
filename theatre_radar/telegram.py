@@ -143,7 +143,12 @@ def classify_send(reply: Reply, owner: int) -> Result:
 class Telegram:
     """One bounded batch, one configured recipient, no automatic network retries."""
 
-    def __init__(self, bot: ButtonBot, transport: Transport):
+    def __init__(self, bot: ButtonBot, transport: Transport, *, additional_bots=()):
+        bots = (bot, *additional_bots)
+        if (len(bots) > 2 or any(not isinstance(b, ButtonBot) or b.store is not bot.store for b in bots)
+                or len({b.owner for b in bots}) != len(bots)):
+            raise ValueError("invalid Telegram handlers")
+        self.bots = {b.owner: b for b in bots}
         self.bot = bot
         self.transport = transport
 
@@ -153,9 +158,12 @@ class Telegram:
         except (OSError, TimeoutError):
             return None
 
-    def send(self, panel: Panel) -> Result:
-        reply = self._call("sendMessage", panel_request(self.bot.owner, panel))
-        return classify_send(reply, self.bot.owner)
+    def send(self, panel: Panel, *, owner=None) -> Result:
+        owner = self.bot.owner if owner is None else owner
+        if not _integer(owner, 1) or owner not in self.bots:
+            raise ValueError("recipient not authorized")
+        reply = self._call("sendMessage", panel_request(owner, panel))
+        return classify_send(reply, owner)
 
     def poll(self, offset: int | None, now: datetime, *, timeout: int = 0, checkpoint=None, limit: int = MAX_BATCH):
         """Return (next_offset, send_results). Caller owns durable cursor/cooldown.
@@ -187,7 +195,7 @@ class Telegram:
             return offset, (Result(Outcome.UNCERTAIN),)
         results = []
         for item, identity in zip(raw, ids):
-            projected = project(item, self.bot.owner)
+            projected = next((p for owner in self.bots if (p := project(item, owner)) is not None), None)
             if projected is None:
                 offset = identity+1
                 if checkpoint is not None:
@@ -195,12 +203,13 @@ class Telegram:
                         checkpoint(offset)
                 continue
             update, callback_id = projected
+            handler = self.bots[update.sender]
             offset = identity+1
             if checkpoint is None:
-                panel = self.bot.handle(update, now)
+                panel = handler.handle(update, now)
             else:
                 with self.bot.store.transaction():
-                    panel = self.bot.handle(update, now)
+                    panel = handler.handle(update, now)
                     checkpoint(offset)
             if callback_id is not None:
                 ack = self._call("answerCallbackQuery", {"callback_query_id": callback_id})
@@ -210,7 +219,7 @@ class Telegram:
                     results.append(Result(Outcome.UNCERTAIN))
                     break
             if panel is not None:
-                result = self.send(panel)
+                result = self.send(panel, owner=handler.owner)
                 results.append(result)
                 if result.outcome != Outcome.DELIVERED:
                     break
