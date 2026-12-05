@@ -119,7 +119,7 @@ class DeliveryTests(unittest.TestCase):
         # A confirmed older message must not acknowledge a changed option.
         fresh = self.start(31)
         self.assertTrue(finish(self.store,fresh,Outcome.UNCERTAIN,self.t(31)))
-        self.observe(32)
+        self.observe(32,price=750000)
         self.assertIsNone(claim(self.store,"a",self.t(32)))
         self.assertTrue(resolve(self.store,"a","mock","1",delivered=True))
         self.assertEqual(pending(self.store,self.t(32)),())
