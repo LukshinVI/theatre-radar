@@ -1,4 +1,4 @@
-"""Synthetic fixtures shaped after the observed sold-out summary."""
+"""Synthetic fixtures shaped after the observed aggregate summary."""
 import json
 import unittest
 from datetime import datetime, timezone
@@ -28,6 +28,18 @@ class SummaryTests(unittest.TestCase):
                           salesStatus="synthetic_positive", availableSeatsCount=2)})
         self.assertEqual(rows[0].available_seats, 2)
         self.assertFalse(rows[0].reports_sold_out)
+        self.assertFalse(rows[0].reports_available)
+
+    def test_observed_available_and_mixed_batch(self):
+        rows = self.decode({"101": self.item(), "102": self.item(102,
+                          salesAvailable=True, salesStatus="available", availableSeatsCount=42)},
+                           ("101", "102"))
+        self.assertFalse(rows[0].reports_available)
+        self.assertTrue(rows[1].reports_available)
+        self.assertFalse(rows[1].reports_sold_out)
+        for item in (self.item(salesStatus="available", availableSeatsCount=2),
+                     self.item(salesStatus="available", salesAvailable=True)):
+            self.assertIsNone(self.decode({"101": item}))
 
     def test_missing_extra_or_invalid_identity(self):
         for value in ({}, {"101": self.item(102)},

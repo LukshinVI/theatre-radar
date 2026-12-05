@@ -20,6 +20,11 @@ class EventSummary:
     available_seats: int
 
     @property
+    def reports_available(self) -> bool:
+        return (self.sales_status == "available" and self.sales_available
+                and self.available_seats > 0)
+
+    @property
     def reports_sold_out(self) -> bool:
         return (self.sales_status == "sold_out" and not self.sales_available
                 and self.available_seats == 0)
@@ -43,8 +48,8 @@ def decode_summary(http_status: int, body: bytes, requested: tuple[str, ...],
                    received_at: datetime) -> tuple[EventSummary, ...] | None:
     """Atomic validation; None means unusable evidence, not zero seats.
 
-    Receipt time is not a provider snapshot timestamp. Positive states are not
-    yet verified. Never convert these summaries to inventory.Snapshot.
+    Receipt time is not a provider snapshot timestamp. Aggregate availability
+    is provider-reported only. Never convert these summaries to inventory.Snapshot.
     """
     if (http_status != 200 or not isinstance(body, bytes) or len(body) > MAX_BODY
             or not isinstance(received_at, datetime) or received_at.utcoffset() is None
@@ -75,6 +80,8 @@ def decode_summary(http_status: int, body: bytes, requested: tuple[str, ...],
                     or not status.isascii() or not status.replace("_", "").isalnum()):
                 return None
             if status == "sold_out" and (item["salesAvailable"] or available != 0):
+                return None
+            if status == "available" and (not item["salesAvailable"] or available == 0):
                 return None
             result.append(EventSummary(event_id, received_at, item["salesAvailable"],
                                        status, total, available))

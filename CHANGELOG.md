@@ -41,3 +41,5 @@
 
 - Add Python 3.14 CI compatibility checks.
 - Add offline UBS event-summary decoder with synthetic contract regressions; keep seat-level inventory and access gates open.
+
+- Extend offline UBS summary validation for the observed positive aggregate status; reject inconsistent flags/counts without inferring seat-level inventory.

@@ -3,7 +3,7 @@
 ## Research
 - [x] Initialize repository and project documentation.
 - [x] Record public source discovery and documented integration paths.
-- [x] Observe and decode a real provider event-summary schema offline (sold-out case only).
+- [x] Observe and decode a real provider event-summary schema offline (sold-out and available cases).
 - [ ] Verify permitted source access and real inventory.
 - [ ] Confirm source contracts, freshness and sold-out semantics.
 
