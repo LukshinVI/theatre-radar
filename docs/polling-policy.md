@@ -1,0 +1,11 @@
+# Polling admission policy
+
+The offline policy has one serialized owner and an injected monotonic integer clock. It does not create workers, timers, threads, network requests or background tasks. Source identities must represent actual rate-limit domains; aliases for one operator must share a domain in future integration.
+
+Admission enforces one in-flight request per source, a configurable global limit (default two), source-wide spacing after completion, per-performance interval and nonnegative deterministic jitter. Failure causes exponential backoff; a rate limit also enforces at least the regular interval and honors Retry-After without shortening it to the backoff cap. HTTP delta-seconds and HTTP-date are supported; very large numeric values become a practically indefinite delay. Missing or invalid Retry-After uses conservative fallback. Access denial pauses the source immediately; exhaustion of the consecutive failure budget pauses it until explicit operator review. A successful validated response resets the streak. A resume never shortens a cooldown. Other sources remain eligible.
+
+Defaults (300 s interval, 5 s gap, 60 s initial backoff, 3600 s backoff cap, 15 s jitter, five consecutive failures) are synthetic policy choices, not permission to poll or confirmed operator limits. No catch-up bursts, automatic retry loops, or automatic release of timed-out leases are allowed. The future transport owner must cancel and confirm actual completion before releasing a lease. Admission uses a linear scan; benchmark it before scaling.
+
+The current implementation covers synthetic inventory keys only. Real integration must share admission across discovery, layout, lock and inventory requests, distinguish validated inventory status from transport success, persist cooldowns and manual holds across restart, enforce absolute deadlines and validate source-specific quotas. It must not bypass access restrictions. None of these production gates is closed by the offline policy.
+
+Run `python -m unittest tests.test_polling -v`. The mass-failure test models four independent sources with 250 performances each and a virtual 30-minute clock. It verifies source isolation and the finite failure budget without external traffic.
