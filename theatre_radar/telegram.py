@@ -157,7 +157,7 @@ class Telegram:
         reply = self._call("sendMessage", panel_request(self.bot.owner, panel))
         return classify_send(reply, self.bot.owner)
 
-    def poll(self, offset: int | None, now: datetime, *, timeout: int = 0, checkpoint=None):
+    def poll(self, offset: int | None, now: datetime, *, timeout: int = 0, checkpoint=None, limit: int = MAX_BATCH):
         """Return (next_offset, send_results). Caller owns durable cursor/cooldown.
 
         Process trusted sorted unique updates. Advance only after local handler
@@ -168,7 +168,9 @@ class Telegram:
             raise ValueError("invalid offset")
         if type(timeout) is not int or not 0 <= timeout <= 10:
             raise ValueError("invalid poll timeout")
-        params = {"limit": MAX_BATCH, "timeout": timeout,
+        if type(limit) is not int or not 1 <= limit <= MAX_BATCH:
+            raise ValueError("invalid batch limit")
+        params = {"limit": limit, "timeout": timeout,
                   "allowed_updates": ["message", "callback_query"]}
         if offset is not None:
             params["offset"] = offset
@@ -176,7 +178,7 @@ class Telegram:
         doc = _document(reply)
         if (doc is None or reply.status != 200 or doc.get("ok") is not True
                 or not isinstance(doc.get("result"), list)
-                or len(doc["result"]) > MAX_BATCH):
+                or len(doc["result"]) > limit):
             return offset, (Result(Outcome.UNCERTAIN),)
         raw = doc["result"]
         ids = [x.get("update_id") if isinstance(x, dict) else None for x in raw]

@@ -74,6 +74,7 @@ def _exchange(token, owner, method, params, *, connection=None):
         raise ValueError("Telegram request too large")
     conn = connection if connection is not None else http.client.HTTPSConnection(
         HOST, 443, timeout=SOCKET_TIMEOUT, context=ssl.create_default_context())
+    status = None
     try:
         conn.request("POST", "/bot" + token + "/" + method, body=body,
                      headers={"Content-Type": "application/json",
@@ -81,6 +82,7 @@ def _exchange(token, owner, method, params, *, connection=None):
                               "Accept-Encoding": "identity",
                               "Connection": "close"})
         with conn.getresponse() as response:
+            status = response.status
             if (not _integer(response.status, 100, 599)
                     or 300 <= response.status < 400
                     or response.headers.get_content_type() != "application/json"
@@ -98,6 +100,11 @@ def _exchange(token, owner, method, params, *, connection=None):
             if len(data) > MAX_RESPONSE or (lengths and int(lengths[0]) != len(data)):
                 raise OSError("invalid Telegram response length")
             return response.status, data
+    except (OSError, http.client.HTTPException, ValueError):
+        if status in (401, 403, 409, 429):
+            # Preserve a known explicit hold even if its body is unusable.
+            return status, b""
+        raise
     finally:
         conn.close()
 

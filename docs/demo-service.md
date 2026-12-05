@@ -50,3 +50,5 @@ integrated demo acceptance remain separate work.
 See [manual calendar](manual-calendar.md) for the later owner-maintained calendar UI. Automatic reminders remain separate.
 
 The [synthetic ticket demonstration](ticket-demo.md) is available on request from the menu and uses only an isolated in-memory database.
+
+See [private demo readiness](demo-readiness.md) for the later one-update service limit, conditional deployment gates, deferred automatic backups and uninstalled systemd template.

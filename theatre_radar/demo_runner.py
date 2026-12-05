@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from theatre_radar.delivery import Outcome
 from theatre_radar import sales_reminders as rem
 from theatre_radar.button_bot import Panel
-from theatre_radar.telegram import Telegram, _document, _integer, _mapping
+from theatre_radar.telegram import MAX_BATCH, Reply, Telegram, _document, _integer, _mapping
 
 OFFSET_AGE = timedelta(days=1)
 FAILURE_DELAY = 60
@@ -34,9 +34,12 @@ class DemoRunner:
     launcher must derive it from the configured token, never from an update.
     """
 
-    def __init__(self, bot, bot_id: int, transport, *, clock=None):
+    def __init__(self, bot, bot_id: int, transport, *, clock=None, batch_limit=MAX_BATCH):
         if not _integer(bot_id, 1):
             raise ValueError("invalid bot identity")
+        if type(batch_limit) is not int or not 1 <= batch_limit <= MAX_BATCH:
+            raise ValueError("invalid batch limit")
+        self.batch_limit = batch_limit
         self.bot = bot
         self.store = bot.store
         self.transport = transport
@@ -85,7 +88,10 @@ class DemoRunner:
             raise OSError("Telegram request unavailable") from None
         doc = _document(reply)
         if doc is None:
-            self._set("ready", self._cooldown(FAILURE_DELAY))
+            if isinstance(reply, Reply) and reply.status in (401, 403, 409, 429):
+                self._set("held")
+            else:
+                self._set("ready", self._cooldown(FAILURE_DELAY))
             return reply
         code = doc.get("error_code")
         if reply.status == 429:
@@ -124,7 +130,7 @@ class DemoRunner:
             cursor = None
         self._empty = False
         _, results = self.api.poll(cursor, now, timeout=10,
-                                   checkpoint=self._checkpoint)
+                                   checkpoint=self._checkpoint, limit=self.batch_limit)
         if self._empty and not results:
             with self.store.transaction():
                 self._checkpoint(None)

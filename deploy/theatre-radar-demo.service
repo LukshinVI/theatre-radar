@@ -1,0 +1,48 @@
+# Review paths and dedicated account on target host before installing.
+# This template enables only Telegram UI, manual reminders and synthetic demo.
+[Unit]
+Description=Theatre Radar private Telegram demo
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=theatre-radar
+Group=theatre-radar
+WorkingDirectory=/opt/theatre-radar
+StateDirectory=theatre-radar-demo
+StateDirectoryMode=0700
+UMask=0077
+ExecStartPre=/usr/bin/python3 -B -m theatre_radar.demo_service --config /etc/theatre-radar-demo/demo-config.json --state-dir /var/lib/theatre-radar-demo --check
+ExecStart=/usr/bin/python3 -B -m theatre_radar.demo_service --config /etc/theatre-radar-demo/demo-config.json --state-dir /var/lib/theatre-radar-demo --run-telegram-demo
+Restart=no
+KillMode=mixed
+TimeoutStopSec=100s
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CPUAccounting=true
+MemoryAccounting=true
+TasksAccounting=true
+CPUQuota=50%
+MemoryMax=256M
+TasksMax=16
+LimitCORE=0
+StandardOutput=journal
+StandardError=journal
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=10
+
+[Install]
+WantedBy=multi-user.target

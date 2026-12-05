@@ -59,7 +59,7 @@ The consolidated inventory contract and in-memory state machine are implemented 
 python -m unittest discover -v
 ```
 
-The verified offline suite passed **127 tests** on Python 3.10, 3.12 and 3.14, with static checks and 98% combined statement/branch coverage ([CI run 47513568579](https://github.com/LukshinVI/theatre-radar/actions/runs/47513568579)). Synthetic capacity checks also passed ([run 47513568515](https://github.com/LukshinVI/theatre-radar/actions/runs/47513568515)). These are development results, not production measurements.
+The offline suite is verified by GitHub CI on Python 3.10, 3.12 and 3.14 with static checks and a 90% combined coverage gate. Synthetic capacity checks are separate. These are development results, not production measurements.
 
 Implemented offline components: [inventory contract](docs/inventory-contract.md), [catalog and subscription matching](docs/catalog-and-subscriptions.md), [seat adjacency](docs/seat-adjacency.md), [UBS aggregate research](docs/ubs-summary.md), [UBS seat-scheme research and replay](docs/ubs-scheme.md), [polling admission](docs/polling-policy.md), [SQLite subscriptions](docs/storage.md), [durable catalog metadata](docs/catalog-storage.md) and [transactional event state and notification intents](docs/event-state.md), [MVP request planning and command interface](docs/mvp-interface.md).
 
@@ -72,3 +72,5 @@ See the [prototype audit](docs/audit/2026-12-05.md), [capacity results](benchmar
 Independent research project; not affiliated with theatres or ticket providers.
 
 Offline product components include [button interface](docs/button-interface.md), [delivery lifecycle](docs/delivery.md), [source hold](docs/source-access-gate.md) and [Telegram protocol adapter](docs/telegram-protocol.md).
+
+The private Telegram-only demonstration supports manual sale openings, opt-in reminders, subscription management and a fictional ticket-return scenario. See [demo readiness](docs/demo-readiness.md). No ticket provider access or host deployment is authorized.

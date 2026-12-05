@@ -143,7 +143,7 @@ def main(argv=None):
             try:
                 bot = ButtonBot(store, config.targets, config.owner)
                 transport = TelegramHTTPS(config.token, config.owner)
-                runner = DemoRunner(bot, config.bot_id, transport)
+                runner = DemoRunner(bot, config.bot_id, transport, batch_limit=1)
                 if args.check:
                     phase = runner.status()[2]
                     print("Local demo state: " + phase + "; ticket polling disabled")

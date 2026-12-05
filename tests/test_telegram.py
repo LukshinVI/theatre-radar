@@ -107,3 +107,14 @@ class TelegramTests(unittest.TestCase):
             self.api.poll(-1,self.now)
         with self.assertRaises(ValueError):
             self.api.send(Panel(""))
+
+    def test_explicit_poll_limit(self):
+        for value in (0,21,True):
+            with self.assertRaises(ValueError):
+                self.api.poll(None,self.now,limit=value)
+        self.transport.assert_not_called()
+        self.transport.return_value = reply({"ok":True,"result":[message(1),message(2)]})
+        offset, results = self.api.poll(None,self.now,limit=1)
+        self.assertIsNone(offset)
+        self.assertEqual(results[0].outcome,Outcome.UNCERTAIN)
+        self.assertEqual(self.transport.call_args.args[1]["limit"],1)
