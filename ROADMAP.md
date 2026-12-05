@@ -1,5 +1,7 @@
 # Roadmap
 
+Active implementation work is tracked in [GitHub Issues](https://github.com/LukshinVI/theatre-radar/issues). Use issue-linked pull requests and green checks before merging. Priorities and acceptance criteria are recorded in the issues.
+
 ## Research
 - [x] Initialize repository and project documentation.
 - [x] Record public source discovery and documented integration paths.
