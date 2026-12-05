@@ -53,3 +53,5 @@
 - Add SQLite WAL subscription persistence, optimistic owner-scoped edits, pause/resume, tombstones and rollback/reopen regressions.
 
 - Support per-performance city overrides for touring productions and scope the catalog index cache by effective city.
+
+- Add SQLite v2 migration, persisted normalized event state, owner-scoped eligibility, transactional intent reconciliation and synthetic acknowledgement with revision/freshness checks.

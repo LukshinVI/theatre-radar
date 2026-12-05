@@ -46,7 +46,8 @@
 
 ## Product
 - [x] Implement offline persistent owner-scoped subscription CRUD with revision checks and pause/resume.
-- [ ] Integrate change detection and notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
+- [x] Implement offline transactional normalized event state, eligibility reconciliation and versioned notification intents.
+- [ ] Integrate authenticated Telegram transport, send leases/retries and user-facing notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
 - [ ] Implement persistent state and operational controls.
 - [ ] Verify recovery and deployment readiness.
 
