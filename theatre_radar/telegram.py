@@ -157,7 +157,7 @@ class Telegram:
         reply = self._call("sendMessage", panel_request(self.bot.owner, panel))
         return classify_send(reply, self.bot.owner)
 
-    def poll(self, offset: int | None, now: datetime, *, timeout: int = 0):
+    def poll(self, offset: int | None, now: datetime, *, timeout: int = 0, checkpoint=None):
         """Return (next_offset, send_results). Caller owns durable cursor/cooldown.
 
         Process trusted sorted unique updates. Advance only after local handler
@@ -188,10 +188,18 @@ class Telegram:
             projected = project(item, self.bot.owner)
             if projected is None:
                 offset = identity+1
+                if checkpoint is not None:
+                    with self.bot.store.transaction():
+                        checkpoint(offset)
                 continue
             update, callback_id = projected
-            panel = self.bot.handle(update, now)
             offset = identity+1
+            if checkpoint is None:
+                panel = self.bot.handle(update, now)
+            else:
+                with self.bot.store.transaction():
+                    panel = self.bot.handle(update, now)
+                    checkpoint(offset)
             if callback_id is not None:
                 ack = self._call("answerCallbackQuery", {"callback_query_id": callback_id})
                 answer = _document(ack)
