@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from theatre_radar.catalog import Credit, Performance, Production, Subscription, monitoring_plan
-from theatre_radar.emulator import Emulator, MAX_BYTES, WireResponse, decode
+from theatre_radar.emulator import Emulator, MAX_BYTES, MAX_SEATS, WireResponse, decode
 from theatre_radar.geometry import Confidence, Layout, Position, build_graph
 from theatre_radar.inventory import State, Status, validate
 from theatre_radar.matching import TicketFilter, find_options
@@ -138,3 +138,17 @@ class ProviderFlowTests(unittest.TestCase):
         result = find_options(obs, self.key, TicketFilter(2, adjacency="confirmed"),
                               self.now, graph=self.graph())
         self.assertEqual(result.reason, "layout_unverified")
+
+    def test_wire_resource_and_identifier_limits(self):
+        seat = {"id": "a", "status": "free", "price_kopecks": 100}
+        cases = (
+            self.wire(seats=[seat] * (MAX_SEATS + 1)),
+            self.wire(seats=[{**seat, "id": "x"*257}]),
+            self.wire(seats=[{**seat, "id": "a\nforged-log"}]),
+            self.wire(layout_revision="v\x00"),
+            WireResponse(200, b"["*5000 + b"]"*5000),
+        )
+        for response in cases:
+            with self.subTest(length=len(response.body)):
+                self.assertLessEqual(len(response.body), MAX_BYTES)
+                self.assertEqual(self.status(response), Status.UNKNOWN)

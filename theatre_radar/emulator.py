@@ -9,6 +9,13 @@ import json
 from theatre_radar.inventory import Observation, Seat, Snapshot, Status
 
 MAX_BYTES = 2_000_000
+MAX_SEATS = 10_000
+MAX_IDENTIFIER_LENGTH = 256
+
+
+def _identifier(value):
+    return (isinstance(value, str) and 0 < len(value) <= MAX_IDENTIFIER_LENGTH
+            and bool(value.strip()) and all(c.isprintable() for c in value))
 
 
 @dataclass(frozen=True)
@@ -53,15 +60,15 @@ def decode(response: WireResponse, source: str, performance: str,
             if type(data[key]) is not bool:
                 raise ValueError("invalid flag")
         revision = data["layout_revision"]
-        if revision is not None and (not isinstance(revision, str) or not revision.strip()):
+        if revision is not None and not _identifier(revision):
             raise ValueError("invalid revision")
-        if not isinstance(data["seats"], list):
+        if not isinstance(data["seats"], list) or len(data["seats"]) > MAX_SEATS:
             raise ValueError("invalid seats")
         seats = []
         for item in data["seats"]:
             if not isinstance(item, dict) or set(item) != {"id", "status", "price_kopecks"}:
                 raise ValueError("invalid seat schema")
-            if not isinstance(item["id"], str) or not isinstance(item["status"], str):
+            if not _identifier(item["id"]) or item["status"] not in ("free", "locked", "sold"):
                 raise ValueError("invalid seat identity")
             price = item["price_kopecks"]
             if price is not None and (type(price) is not int or price < 0):

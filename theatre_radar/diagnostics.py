@@ -7,7 +7,7 @@ import time
 from datetime import datetime, timezone
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener, getproxies
 
 SOURCES = {
     'lenkom': 'https://lenkom.ru/shows/yunona-i-avos',
@@ -28,10 +28,15 @@ class NoRedirect(HTTPRedirectHandler):
 
 def probe(source: str, *, opener=None) -> dict:
     url = SOURCES[source]
-    opener = opener if opener is not None else build_opener(NoRedirect())
     report = {'source': source, 'checked_at': datetime.now(timezone.utc).isoformat(),
               'inventory': 'UNKNOWN'}
     wall, cpu = time.monotonic(), time.process_time()
+    if opener is None:
+        # Do not silently use or bypass an environment-configured proxy.
+        if any(value for kind, value in getproxies().items() if kind != 'no'):
+            report.update(transport='PROXY_CONFIGURED', wall_ms=0, cpu_ms=0)
+            return report
+        opener = build_opener(ProxyHandler({}), NoRedirect())
     try:
         request = Request(url, headers={'User-Agent': 'TheatreRadar/0.1 (connectivity diagnostic)'})
         with opener.open(request, timeout=10) as response:

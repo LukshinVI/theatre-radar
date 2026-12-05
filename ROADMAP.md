@@ -31,7 +31,8 @@
 - [ ] Bind admission to the real transport, persisted cooldowns and approved source quotas; verify restart and deadline behavior.
 - [x] Recheck public source feasibility, documented partner routes and published geographic-access evidence.
 - [ ] Verify endpoint-specific access permission and actual geographic reachability; review applicable partner terms before live requests.
-- [ ] Review security boundaries and isolation; record a preflight Go/No-Go.
+- [x] Review prototype security boundaries and proposed isolation; record conditional preflight Go/No-Go.
+- [ ] Verify actual target-host isolation, effective quotas and resource headroom.
 
 ## Readiness
 - [x] Measure synthetic loopback capacity and baseline transport failure handling.
@@ -42,7 +43,8 @@
 - [ ] Review feasibility, accuracy, access restrictions and costs before product development.
 
 ## Product
-- [ ] Implement persistent state, notification delivery and operational controls.
+- [ ] Implement persistent, owner-scoped subscription management, change detection and notification delivery against [product acceptance scenarios](docs/product-acceptance.md).
+- [ ] Implement persistent state and operational controls.
 - [ ] Verify recovery and deployment readiness.
 
 Live inventory verification is a blocking gate for production. No deployment is authorized by this roadmap.

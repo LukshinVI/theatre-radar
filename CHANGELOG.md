@@ -34,3 +34,7 @@
 - Verify mass-failure isolation and 85 tests on Python 3.10 and 3.12; combined coverage remains 97%.
 
 - Recheck official source and partner documentation; identify Afisha.ru as an additional Bolshoi research channel and PRO.Culture.RF as a catalog-only lead. Record geographic-access evidence limits and keep live inventory gates open.
+
+- Record prototype security review and conditional preflight Go/No-Go; retain production NO-GO.
+- Reject ambient proxy configuration before a diagnostic, bound synthetic seat count and identifiers, and add adversarial decoder regressions.
+- Record product acceptance scenarios and test independent price filters, pause and repertoire discovery offline.
