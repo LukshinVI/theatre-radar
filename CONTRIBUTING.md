@@ -1,0 +1,26 @@
+# Contributing
+
+Prefer small, reviewable changes with explicit behavior and failure modes.
+
+Before opening a change, check the roadmap and architecture documentation. Keep refactoring and behavior changes separate when practical. Introduce dependencies only to solve a concrete problem.
+
+## Engineering expectations
+
+- Validate external data before updating durable state.
+- Preserve the last known good inventory during source failures.
+- Never assume an empty or malformed response means sold out.
+- Distinguish inferred seat adjacency from confirmed adjacency.
+- Keep provider-specific behavior inside adapters.
+- Use synthetic fixtures; do not load-test external providers.
+
+## Pull requests
+
+Include the problem, approach, trade-offs, reproducible tests, migration and rollback notes when applicable, and documentation updates. Follow Conventional Commits and Semantic Versioning once releases are published.
+
+## Language
+
+Use English for code identifiers, comments, tests, documentation, commit messages, issues and pull requests. Preserve source-language data and localize product-facing messages separately.
+
+## Security
+
+Read [SECURITY.md](SECURITY.md). Never commit production credentials, private configuration, or user data.
