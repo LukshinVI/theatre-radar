@@ -10,6 +10,7 @@ from theatre_radar.delivery import Outcome
 from theatre_radar.demo_runner import DemoRunner
 from theatre_radar.storage import Store
 from tests.test_telegram import callback, message, reply, success
+from theatre_radar.telegram import Reply
 
 
 class RunnerTests(unittest.TestCase):
@@ -137,6 +138,31 @@ class RunnerTests(unittest.TestCase):
             self.store.db.execute("UPDATE demo_runtime SET phase='ready',not_before=NULL")
             self.transport.side_effect = [bad]
             self.runner.step()
+            self.assertEqual(self.runner.status()[2],"held")
+            calls = self.transport.call_count
+            self.assertEqual(self.runner.step(),())
+            self.assertEqual(self.transport.call_count,calls)
+
+    def test_service_batch_bound_and_invalid_limits(self):
+        for limit in (0,21,True):
+            with self.assertRaises(ValueError):
+                DemoRunner(self.bot,123,self.transport,batch_limit=limit)
+        self.runner = DemoRunner(self.bot,123,self.transport,clock=lambda:self.now,batch_limit=1)
+        self.transport.side_effect = [self.batch(message(1),message(2))]
+        self.assertEqual(self.runner.step()[0].outcome,Outcome.UNCERTAIN)
+        self.assertEqual(self.transport.call_args.args[1]["limit"],1)
+        self.assertEqual(self.store.db.execute("SELECT count(*) FROM bot_updates").fetchone()[0],0)
+        self.now += timedelta(seconds=60)
+        self.transport.side_effect = [self.batch(message(1)),success()]
+        self.assertEqual(self.runner.step()[0].outcome,Outcome.DELIVERED)
+        self.assertEqual(self.runner.status()[0],2)
+
+    def test_unparseable_denial_holds_after_restart(self):
+        for code in (401,403,409,429):
+            self.store.db.execute("UPDATE demo_runtime SET phase='ready',not_before=NULL")
+            self.transport.side_effect = [Reply(code,b"not JSON")]
+            self.assertEqual(self.runner.step()[0].outcome,Outcome.UNCERTAIN)
+            self.restart()
             self.assertEqual(self.runner.status()[2],"held")
             calls = self.transport.call_count
             self.assertEqual(self.runner.step(),())

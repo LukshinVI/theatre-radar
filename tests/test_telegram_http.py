@@ -114,3 +114,10 @@ class HttpTests(unittest.TestCase):
             self.assertNotIn(TOKEN.encode(),stdout.buffer.getvalue())
             stdin.buffer = io.BytesIO(b"{}")
             self.assertEqual(_worker(),1)
+
+    def test_invalid_denial_body_preserves_status(self):
+        for code in (401,403,409,429):
+            conn = Mock()
+            conn.getresponse.return_value = Response(status=code,headers=[("Content-Length","2")])
+            self.assertEqual(_exchange(TOKEN,101,"getUpdates",POLL,connection=conn),(code,b""))
+            conn.close.assert_called_once()
