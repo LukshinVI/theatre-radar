@@ -9,9 +9,10 @@ import sqlite3
 from theatre_radar.catalog import Subscription
 from theatre_radar.catalog_storage import CATALOG_SCHEMA
 from theatre_radar.delivery import DELIVERY_SCHEMA
+from theatre_radar.sales_calendar import CALENDAR_SCHEMA
 from theatre_radar.matching import TicketFilter
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 MAX_OWNER_SUBSCRIPTIONS = 100
 SCHEMA = (
     """CREATE TABLE subscriptions (
@@ -127,7 +128,7 @@ class Store:
     """Single-writer connection; short immediate transactions, WAL for disk files.
 
     Caller must authenticate owner identity before invoking these methods.
-    Explicit v1-v5 to v6 migration; no schema downgrade or network side effects.
+    Explicit v1-v6 to v7 migration; no schema downgrade or network side effects.
     """
     def __init__(self, path: str | Path):
         self.db = sqlite3.connect(path, timeout=5, isolation_level=None)
@@ -154,6 +155,9 @@ class Store:
                         self.db.execute(sql)
                 if version in (0, 1, 2, 3, 4, 5):
                     for sql in DEMO_SCHEMA:
+                        self.db.execute(sql)
+                if version in (0, 1, 2, 3, 4, 5, 6):
+                    for sql in CALENDAR_SCHEMA:
                         self.db.execute(sql)
                     self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 elif version != SCHEMA_VERSION:

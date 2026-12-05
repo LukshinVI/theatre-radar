@@ -46,3 +46,5 @@ signal handling and synthetic loop behavior. No real Telegram or ticket API
 call, live token, deployment, systemd change or host resource measurement
 was performed. Calendar content, additional filters, backup/restore and
 integrated demo acceptance remain separate work.
+
+See [manual calendar](manual-calendar.md) for the later owner-maintained calendar UI. Automatic reminders remain separate.

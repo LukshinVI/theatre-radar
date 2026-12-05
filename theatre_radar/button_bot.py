@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from uuid import uuid4
 
+from theatre_radar import sales_calendar as cal
 from theatre_radar.bot_commands import ADJACENCY, Target, _line, _positive
 from theatre_radar.matching import TicketFilter
 from theatre_radar.source_access import state
@@ -71,6 +72,7 @@ class ButtonBot:
         return self._render(now, "Theatre Radar · тестовый режим\nРеальные запросы и уведомления отключены.",
                             [("🎭 Добавить подписку", ["targets", 0]),
                              ("📋 Мои подписки", ["list", 0]),
+                             ("📅 Календарь продаж", ["sales", 0]),
                              ("🎟 Найденные билеты", ["found"]),
                              ("📊 Состояние сервиса", ["status"])])
 
@@ -111,9 +113,101 @@ class ButtonBot:
                             f'{price}\n{ADJACENCY[draft["adjacency"]]}',
                             [("Сохранить", ["save"]), ("Отмена", ["menu"])], draft)
 
+    def _calendar(self, now, page):
+        values = cal.entries(self.store, str(self.owner))
+        choices = [(s.opens_at.strftime("%d.%m %H:%M") + " · " + s.label,
+                    ["sale_view", s.id, s.revision])
+                   for s in values[page*PAGE:(page+1)*PAGE]]
+        if page:
+            choices.append(("⬅ Назад", ["sales", page-1]))
+        if (page+1)*PAGE < len(values):
+            choices.append(("Далее ➡", ["sales", page+1]))
+        return self._render(now, "Календарь продаж · МСК\nРучные объявления, не наличие билетов."
+                            + ("\nКалендарь пуст." if not values else ""),
+                            choices + [("Добавить начало продаж", ["sale_targets", 0]),
+                                       ("Главное меню", ["menu"])])
+
+    def _sale_date(self, now, draft):
+        return self._render(now, "Введите дату и время открытия продаж в МСК:\nДД.ММ.ГГГГ ЧЧ:ММ",
+                            [("Отмена", ["sales", 0])], draft, "sale_date")
+
+    def _sale_detail(self, now, sale):
+        elapsed = "\nДата прошла; статус продаж неизвестен." if sale.opens_at <= now else ""
+        return self._render(now, f"{sale.label}\nНачало продаж: {sale.opens_at:%d.%m.%Y %H:%M} МСК\n"
+                            f"{sale.period}\nИсточник: внесено вручную; не подтверждает наличие билетов."
+                            + elapsed + ("\n"+sale.url if sale.url else ""),
+                            [("Исправить", ["sale_edit", sale.id, sale.revision]),
+                             ("Удалить объявление", ["sale_delete", sale.id, sale.revision]),
+                             ("Назад", ["sales", 0])])
+
+    def _sale_action(self, now, cmd, args, draft):
+        owner = str(self.owner)
+        if cmd == "sales":
+            return self._calendar(now, args[0])
+        if cmd == "sale_targets":
+            page = args[0]
+            values = list(self.targets.values())
+            choices = [(t.label, ["sale_pick", t.id]) for t in values[page*PAGE:(page+1)*PAGE]]
+            if page:
+                choices.append(("⬅ Назад", ["sale_targets", page-1]))
+            if (page+1)*PAGE < len(values):
+                choices.append(("Далее ➡", ["sale_targets", page+1]))
+            return self._render(now, "К какому спектаклю или театру относится объявление?",
+                                choices + [("Отмена", ["sales", 0])])
+        if cmd == "sale_pick":
+            target = self.targets[args[0]]
+            return self._sale_date(now, {"target": target.id, "label": target.label})
+        if cmd == "sale_date":
+            date = cal.parse_date(args[0])
+            if not now < date <= now+timedelta(days=730):
+                raise ValueError("invalid opening date")
+            draft["date"] = date.isoformat()
+            return self._render(now, "Введите период продаж или короткое описание (до 120 символов).",
+                                [("Отмена", ["sales", 0])], draft, "sale_period")
+        if cmd == "sale_period":
+            draft["period"] = cal._text(args[0], 120)
+            return self._render(now, "Введите HTTPS-ссылку на официальную страницу театра или пропустите.",
+                                [("Без ссылки", ["sale_url", None]), ("Отмена", ["sales", 0])],
+                                draft, "sale_url")
+        if cmd == "sale_url":
+            draft["url"] = cal.official_reference(args[0])
+            date = datetime.fromisoformat(draft["date"])
+            return self._render(now, f'{draft["label"]}\n{date:%d.%m.%Y %H:%M} МСК\n{draft["period"]}'
+                                + ("\n"+draft["url"] if draft["url"] else "")
+                                + "\nВнесено вручную. Не подтверждает наличие билетов.",
+                                [("Сохранить объявление", ["sale_save"]), ("Отмена", ["sales", 0])], draft)
+        if cmd == "sale_save":
+            date = datetime.fromisoformat(draft["date"])
+            if "id" in draft:
+                cal.edit(self.store, owner, draft["id"], draft["rev"], date,
+                         draft["period"], draft["url"], now)
+            else:
+                target = self.targets[draft["target"]]
+                if target.label != draft["label"]:
+                    raise cal.CalendarConflict("target changed")
+                cal.create(self.store, owner, target.id, target.label, date,
+                           draft["period"], draft["url"], now)
+            return self._render(now, "Объявление сохранено.",
+                                [("Календарь продаж", ["sales", 0]), ("Главное меню", ["menu"])])
+        sale = cal.get(self.store, owner, *args)
+        if cmd == "sale_view":
+            return self._sale_detail(now, sale)
+        if cmd == "sale_edit":
+            return self._sale_date(now, {"id": sale.id, "rev": sale.revision, "label": sale.label})
+        if cmd == "sale_delete":
+            return self._render(now, "Удалить объявление?",
+                                [("Да, удалить", ["sale_remove", sale.id, sale.revision]),
+                                 ("Отмена", ["sale_view", sale.id, sale.revision])])
+        if cmd == "sale_remove":
+            cal.remove(self.store, owner, sale.id, sale.revision)
+            return self._calendar(now, 0)
+        raise ValueError("invalid calendar action")
+
     def _action(self, now, action, draft):
         cmd, *args = action
         owner = str(self.owner)
+        if cmd == "sales" or cmd.startswith("sale_"):
+            return self._sale_action(now, cmd, args, draft)
         if cmd == "menu":
             return self._menu(now)
         if cmd in ("targets", "list"):
@@ -217,7 +311,7 @@ class ButtonBot:
             session = json.loads(row[1])
             if update.callback is not None:
                 action = session["choices"].get(update.callback)
-            elif session["step"] in ("qty", "budget"):
+            elif session["step"] in ("qty", "budget", "sale_date", "sale_period", "sale_url"):
                 action = [session["step"], update.text.strip()]
             else:
                 action = None
@@ -229,6 +323,9 @@ class ButtonBot:
                     return self._action(now, action, session["draft"])
             except (ValueError, KeyError):
                 return Panel("Некорректное значение. Попробуйте ещё раз или нажмите /start.")
+            except cal.CalendarConflict:
+                return self._render(now, "Объявление изменилось, недоступно или уже существует.",
+                                    [("Календарь продаж", ["sales", 0]), ("Главное меню", ["menu"])])
             except Conflict:
                 return self._render(now, "Подписка изменилась или недоступна.",
                                     [("Мои подписки", ["list", 0]), ("Главное меню", ["menu"])])
