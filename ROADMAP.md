@@ -52,6 +52,7 @@ Active implementation work is tracked in [GitHub Issues](https://github.com/Luks
 - [ ] Review feasibility, accuracy, access restrictions and costs before product development.
 
 ## Product
+- [x] Enforce a fail-closed runtime hold for built-in real provider diagnostics (#16).
 - [x] Implement offline persistent owner-scoped subscription CRUD with revision checks and pause/resume.
 - [x] Implement offline transactional normalized event state, eligibility reconciliation and versioned notification intents.
 - [x] Implement offline Russian-language subscription command handler with owner/revision guards.

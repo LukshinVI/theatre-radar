@@ -24,3 +24,5 @@ Scope: a private, noncommercial, single-recipient notification tool. No automate
 All live inventory routes are disabled by default. A provider-specific activation decision must establish the exact permitted endpoints and operations, the applicable agreement or written clarification, any credentials, request budgets, caching, output scope, and cost. No probing protected endpoints or attempting a different route to evade denial. Stop on explicit denial, challenge, or rate limit; honor provider instructions. No assumption of permission from HTTP status, public docs, robots.txt, or the absence of an explicit ban.
 
 Continue the offline Telegram, outbox, catalog and synthetic integration work. Source permissions and actual availability remain separate gates. Prioritize clarification of UBS, then Mosbilet and Ticketland; Afisha.ru needs explicit permission. No outreach to additional providers or paid contracts is authorized by this review.
+
+See [runtime source hold](source-access-gate.md) for enforcement in built-in diagnostic paths and the boundaries of test injection.
