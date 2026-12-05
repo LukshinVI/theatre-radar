@@ -79,9 +79,13 @@ def _filter(quantity, budget, adjacency):
 
 def _line(saved, labels):
     selector, tickets = saved.selector, saved.tickets
-    # Match the entire selector projection, not a possibly unrelated label.
-    target = next((t.label for t in labels if t.selector(selector.id) ==
-                   replace(selector, enabled=True)), "Индивидуальная подписка")
+    # Match the primary selector; optional date/city filters are not a new target.
+    base = replace(selector, enabled=True, weekdays=None, from_at=None, until_at=None)
+    exact = [t.label for t in labels if t.selector(selector.id) == base]
+    broader = [t.label for t in labels if t.field != "city" and
+               t.selector(selector.id) == replace(base, city=None)]
+    matches = exact or broader
+    target = matches[0] if len(matches) == 1 else "Индивидуальная подписка"
     price = ("без лимита" if tickets.max_price_kopecks is None else
              f"{tickets.max_price_kopecks // 100}.{tickets.max_price_kopecks % 100:02d} ₽/билет")
     state = "активна" if selector.enabled else "на паузе"
@@ -115,8 +119,10 @@ class CommandBot:
         try:
             if cmd in ("/start", "/help") and not args:
                 return HELP
-            if cmd == "/catalog" and not args:
-                return "\n".join(f"{t.id} — {t.label}" for t in self.targets.values())[:3500] or "Каталог пока пуст."
+            if cmd == "/catalog" and len(args) <= 1:
+                page = _positive(args[0], 100) if args else 1
+                subset = list(self.targets.values())[(page-1)*PAGE_SIZE:page*PAGE_SIZE]
+                return "\n".join(f"{t.id} — {t.label}" for t in subset) or "На этой странице нет целей."
             if cmd == "/list" and len(args) <= 1:
                 page = _positive(args[0], 100) if args else 1
                 saved = self.store.list(owner)
@@ -145,7 +151,7 @@ class CommandBot:
                     return "Подписка удалена."
                 selector, tickets = saved.selector, saved.tickets
                 if cmd == "/edit":
-                    tickets = _filter(*args[2:])
+                    tickets = replace(_filter(*args[2:]), sectors=tickets.sectors)
                 else:
                     selector = replace(selector, enabled=cmd == "/resume")
                 updated = self.store.edit(owner, version, selector, tickets, now=now)

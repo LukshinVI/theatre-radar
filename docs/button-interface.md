@@ -24,3 +24,5 @@ The update marker, mutation, and screen replacement are atomic using SQLite
 transactions and nested savepoints. Optimistic subscription revisions reject
 stale actions even if an old screen is still valid. No external traffic,
 automatic booking or deployment.
+
+See [optional subscription filters](subscription-filters.md) for the later date, weekday, city and sector controls. Actual provider identity mappings and live acceptance remain open.

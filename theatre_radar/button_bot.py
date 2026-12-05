@@ -5,6 +5,7 @@ import json
 from uuid import uuid4
 
 from theatre_radar import sales_calendar as cal, sales_reminders as rem
+from theatre_radar import subscription_filters as extra
 from theatre_radar.bot_commands import ADJACENCY, Target, _line, _positive
 from theatre_radar.matching import TicketFilter
 from theatre_radar.source_access import state
@@ -69,7 +70,7 @@ class ButtonBot:
         return Panel(text, buttons)
 
     def _menu(self, now):
-        return self._render(now, "Theatre Radar · тестовый режим\nРеальные запросы и уведомления отключены.",
+        return self._render(now, "Theatre Radar · тестовый режим\nМониторинг билетов отключён. Календарь и ручные напоминания доступны.",
                             [("🎭 Добавить подписку", ["targets", 0]),
                              ("📋 Мои подписки", ["list", 0]),
                              ("📅 Календарь продаж", ["sales", 0]),
@@ -107,11 +108,72 @@ class ButtonBot:
                             [(str(n), ["qty", str(n)]) for n in (1, 2, 3, 4)]
                             + [("Отмена", ["menu"])], draft, "qty")
 
+    def _base(self, draft):
+        if "id" in draft:
+            saved = self._saved(draft["id"], draft["rev"])
+            return saved.selector, saved.tickets
+        return self.targets[draft["target"]].selector("draft"), None
+
+    def _filters(self, draft):
+        selector, tickets = self._base(draft)
+        if "filters" not in draft:
+            draft["filters"] = extra.snapshot(selector, tickets)
+        return draft["filters"]
+
     def _confirm(self, now, draft):
         price = f'{draft["budget"]} ₽/билет' if draft["budget"] else "Без лимита"
+        if draft.get("preserve_tickets"):
+            _, tickets = self._base(draft)
+            if tickets.max_price_kopecks is not None:
+                price = f"{tickets.max_price_kopecks//100}.{tickets.max_price_kopecks%100:02d} ₽/билет"
         return self._render(now, f'{draft["label"]}\nБилетов: {draft["qty"]}\n'
-                            f'{price}\n{ADJACENCY[draft["adjacency"]]}',
-                            [("Сохранить", ["save"]), ("Отмена", ["menu"])], draft)
+                            f'{price}\n{ADJACENCY[draft["adjacency"]]}\n'
+                            + extra.describe(self._filters(draft)),
+                            [("Дополнительные фильтры", ["filters"]),
+                             ("Сохранить", ["save"]), ("Отмена", ["menu"])], draft)
+
+    def _filter_menu(self, now, draft):
+        selector, _ = self._base(draft)
+        values = self._filters(draft)
+        choices = [("Даты", ["filter_dates"]), ("Дни недели", ["filter_days"])]
+        if not extra.city_locked(selector):
+            choices.append(("Город", ["filter_city"]))
+        choices += [("Секторы", ["filter_sectors"]), ("К подтверждению", ["confirm"]),
+                    ("Отмена", ["menu"])]
+        return self._render(now, "Дополнительные фильтры\n"+extra.describe(values), choices, draft)
+
+    def _filter_action(self, now, cmd, args, draft):
+        values = self._filters(draft)
+        back = [("Назад", ["filters"])]
+        if cmd == "filter_dates":
+            return self._render(now, "Введите дату ДД.ММ.ГГГГ или диапазон ДД.ММ.ГГГГ - ДД.ММ.ГГГГ (МСК).",
+                                [("Любые даты", ["set_dates", None])]+back, draft, "set_dates")
+        if cmd == "filter_days":
+            return self._render(now, "Дни недели по местному времени спектакля. Можно ввести номера 1–7 через пробел.",
+                                [("Любые дни", ["set_days", None]), ("Будни", ["set_days", "1 2 3 4 5"]),
+                                 ("Выходные", ["set_days", "6 7"])]+back, draft, "set_days")
+        if cmd == "filter_city":
+            cities = [(t.label, ["set_city", t.value]) for t in self.targets.values() if t.field == "city"][:10]
+            return self._render(now, "Выберите город или введите точный идентификатор каталога.",
+                                cities+[("Любой город", ["set_city", None])]+back, draft, "set_city")
+        if cmd == "filter_sectors":
+            return self._render(now, "Введите точные идентификаторы секторов через ; (до 8). "
+                                "Соответствие реальным схемам пока не проверено.",
+                                [("Любые секторы", ["set_sectors", None])]+back, draft, "set_sectors")
+        if cmd == "set_dates":
+            values["dates"] = extra.date_window(args[0]) if args[0] is not None else [None,None]
+        elif cmd == "set_days":
+            values["days"] = extra.weekdays(args[0]) if args[0] is not None else None
+        elif cmd == "set_city":
+            selector, _ = self._base(draft)
+            if extra.city_locked(selector):
+                raise ValueError("primary city selector")
+            values["city"] = extra.identifier(args[0]) if args[0] is not None else None
+        elif cmd == "set_sectors":
+            values["sectors"] = extra.sectors(args[0]) if args[0] is not None else None
+        else:
+            raise ValueError("invalid filter action")
+        return self._filter_menu(now, draft)
 
     def _calendar(self, now, page):
         values = cal.entries(self.store, str(self.owner))
@@ -218,6 +280,12 @@ class ButtonBot:
         owner = str(self.owner)
         if cmd == "sales" or cmd.startswith("sale_"):
             return self._sale_action(now, cmd, args, draft)
+        if cmd == "filters":
+            return self._filter_menu(now, draft)
+        if cmd == "confirm":
+            return self._confirm(now, draft)
+        if cmd.startswith(("filter_", "set_")):
+            return self._filter_action(now, cmd, args, draft)
         if cmd == "menu":
             return self._menu(now)
         if cmd in ("targets", "list"):
@@ -245,27 +313,37 @@ class ButtonBot:
         if cmd == "save":
             if "id" in draft:
                 saved = self._saved(draft["id"], draft["rev"])
-                tickets = replace(saved.tickets, quantity=draft["qty"],
-                                  max_price_kopecks=draft["budget"]*100 or None,
-                                  adjacency=draft["adjacency"])
-                self.store.edit(owner, saved.revision, saved.selector, tickets, now=now)
+                tickets = saved.tickets if draft.get("preserve_tickets") else replace(
+                    saved.tickets, quantity=draft["qty"],
+                    max_price_kopecks=draft["budget"]*100 or None, adjacency=draft["adjacency"])
+                selector, tickets = extra.apply(saved.selector, tickets, self._filters(draft))
+                self.store.edit(owner, saved.revision, selector, tickets, now=now)
             else:
                 target = self.targets[draft["target"]]
-                self.store.create(owner, target.selector(uuid4().hex),
-                                  TicketFilter(draft["qty"], draft["budget"]*100 or None,
-                                               draft["adjacency"]), now=now)
+                selector, tickets = extra.apply(target.selector(uuid4().hex),
+                    TicketFilter(draft["qty"], draft["budget"]*100 or None, draft["adjacency"]),
+                    self._filters(draft))
+                self.store.create(owner, selector, tickets, now=now)
             return self._render(now, "Подписка сохранена.",
                                 [("Мои подписки", ["list", 0]), ("Главное меню", ["menu"])])
-        if cmd in ("sub", "edit", "toggle", "delete", "confirm_delete"):
+        if cmd in ("sub", "edit", "edit_filters", "toggle", "delete", "confirm_delete"):
             saved = self._saved(*args)
             identity, revision = saved.selector.id, saved.revision
             if cmd == "sub":
-                return self._render(now, _line(saved, self.targets.values()),
+                return self._render(now, _line(saved, self.targets.values())+"\n"
+                                    +extra.describe(extra.snapshot(saved.selector, saved.tickets)),
                                     [("Изменить условия", ["edit", identity, revision]),
+                                     ("Изменить фильтры", ["edit_filters", identity, revision]),
                                      ("Приостановить" if saved.selector.enabled else "Возобновить",
                                       ["toggle", identity, revision]),
                                      ("Удалить", ["delete", identity, revision]),
                                      ("Назад", ["list", 0])])
+            if cmd == "edit_filters":
+                tickets = saved.tickets
+                return self._filter_menu(now, {"id": identity, "rev": revision,
+                    "label": _line(saved, self.targets.values()).splitlines()[0],
+                    "qty": tickets.quantity, "budget": (tickets.max_price_kopecks or 0)//100,
+                    "adjacency": tickets.adjacency, "preserve_tickets": True})
             if cmd == "edit":
                 return self._quantity(now, {"id": identity, "rev": revision,
                                             "label": _line(saved, self.targets.values()).splitlines()[0]})
@@ -321,7 +399,8 @@ class ButtonBot:
             session = json.loads(row[1])
             if update.callback is not None:
                 action = session["choices"].get(update.callback)
-            elif session["step"] in ("qty", "budget", "sale_date", "sale_period", "sale_url"):
+            elif session["step"] in ("qty", "budget", "sale_date", "sale_period", "sale_url",
+                                      "set_dates", "set_days", "set_city", "set_sectors"):
                 action = [session["step"], update.text.strip()]
             else:
                 action = None
