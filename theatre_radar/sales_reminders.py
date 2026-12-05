@@ -14,6 +14,11 @@ REMINDER_SCHEMA = (
         PRIMARY KEY(owner,sale_id,minutes),
         FOREIGN KEY(owner,sale_id) REFERENCES manual_sales(owner,id) ON DELETE CASCADE)""",
 )
+SHARED_REMINDER_SCHEMA = REMINDER_SCHEMA[0].replace(
+    "CREATE TABLE sale_reminders", "CREATE TABLE sale_reminders_new"
+).replace("owner TEXT NOT NULL, sale_id", "owner TEXT NOT NULL, calendar_owner TEXT NOT NULL, sale_id"
+).replace("PRIMARY KEY(owner,sale_id,minutes)", "PRIMARY KEY(owner,calendar_owner,sale_id,minutes)"
+).replace("FOREIGN KEY(owner,sale_id)", "FOREIGN KEY(calendar_owner,sale_id)")
 SLOTS = (1440, 15)
 MAX_ATTEMPTS = 5
 
@@ -24,11 +29,12 @@ class Reminder:
     minutes: int
 
 
-def set_enabled(store, owner, identity, revision, value, now):
+def set_enabled(store, owner, identity, revision, value, now, *, calendar_owner=None):
+    calendar_owner = owner if calendar_owner is None else calendar_owner
     if type(value) is not bool:
         raise ValueError("invalid reminder preference")
     with store.transaction():
-        sale = cal.get(store, owner, identity, revision)
+        sale = cal.get(store, calendar_owner, identity, revision)
         if value and sale.opens_at <= cal._instant(now):
             raise ValueError("opening already elapsed")
         if value:
@@ -38,28 +44,30 @@ def set_enabled(store, owner, identity, revision, value, now):
                 # be re-enabled only while the same announcement is current.
                 store.db.execute(
                     """INSERT OR IGNORE INTO sale_reminders
-                       (owner,sale_id,revision,minutes,phase) VALUES (?,?,?,?,'pending')""",
-                    (owner, identity, revision, minutes))
+                       (owner,calendar_owner,sale_id,revision,minutes,phase) VALUES (?,?,?,?,?,'pending')""",
+                    (owner, calendar_owner, identity, revision, minutes))
         else:
             store.db.execute(
-                """UPDATE sale_reminders SET phase='disabled' WHERE owner=? AND sale_id=?
-                   AND revision=? AND phase='pending'""", (owner, identity, revision))
+                """UPDATE sale_reminders SET phase='disabled' WHERE owner=? AND calendar_owner=? AND sale_id=?
+                   AND revision=? AND phase='pending'""", (owner, calendar_owner, identity, revision))
             return
         store.db.execute(
-            """UPDATE sale_reminders SET phase='pending' WHERE owner=? AND sale_id=?
-               AND revision=? AND phase='disabled'""", (owner, identity, revision))
+            """UPDATE sale_reminders SET phase='pending' WHERE owner=? AND calendar_owner=? AND sale_id=?
+               AND revision=? AND phase='disabled'""", (owner, calendar_owner, identity, revision))
 
 
-def active(store, owner, identity, revision):
+def active(store, owner, identity, revision, *, calendar_owner=None):
+    calendar_owner = owner if calendar_owner is None else calendar_owner
     return store.db.execute(
-        """SELECT 1 FROM sale_reminders WHERE owner=? AND sale_id=? AND revision=?
-           AND phase='pending'""", (owner, identity, revision)).fetchone() is not None
+        """SELECT 1 FROM sale_reminders WHERE owner=? AND calendar_owner=? AND sale_id=? AND revision=?
+           AND phase='pending'""", (owner, calendar_owner, identity, revision)).fetchone() is not None
 
 
-def can_enable(store, owner, sale, now):
+def can_enable(store, owner, sale, now, *, calendar_owner=None):
+    calendar_owner = owner if calendar_owner is None else calendar_owner
     rows = dict(store.db.execute(
-        "SELECT minutes,phase FROM sale_reminders WHERE owner=? AND sale_id=? AND revision=?",
-        (owner, sale.id, sale.revision)))
+        "SELECT minutes,phase FROM sale_reminders WHERE owner=? AND calendar_owner=? AND sale_id=? AND revision=?",
+        (owner, calendar_owner, sale.id, sale.revision)))
     return any(rows.get(minutes) in (None, "disabled") and
                not _window(sale, minutes, cal._instant(now))[1] for minutes in SLOTS)
 
@@ -70,27 +78,28 @@ def _window(sale, minutes, now):
     return start <= now < end, now >= end
 
 
-def claim(store, owner, now):
+def claim(store, owner, now, *, calendar_owner=None):
     """Mark one due reminder as possibly sent, transactionally.
 
     A single exclusive demo runner owns all transport. Recovery of a
     previously interrupted attempt is conservative: never retry uncertainty.
     """
+    calendar_owner = owner if calendar_owner is None else calendar_owner
     now = cal._instant(now)
     with store.transaction():
-        store.db.execute("UPDATE sale_reminders SET phase='uncertain' WHERE owner=? AND phase='sending'",
-                         (owner,))
+        store.db.execute("UPDATE sale_reminders SET phase='uncertain' WHERE owner=? AND calendar_owner=? AND phase='sending'",
+                         (owner, calendar_owner))
         candidates = []
-        for sale in cal.entries(store, owner):
+        for sale in cal.entries(store, calendar_owner):
             rows = store.db.execute(
-                """SELECT minutes FROM sale_reminders WHERE owner=? AND sale_id=?
-                   AND revision=? AND phase='pending'""", (owner, sale.id, sale.revision)).fetchall()
+                """SELECT minutes FROM sale_reminders WHERE owner=? AND calendar_owner=? AND sale_id=?
+                   AND revision=? AND phase='pending'""", (owner, calendar_owner, sale.id, sale.revision)).fetchall()
             for (minutes,) in rows:
                 due, expired = _window(sale, minutes, now)
-                key = (owner, sale.id, sale.revision, minutes)
+                key = (owner, calendar_owner, sale.id, sale.revision, minutes)
                 if expired:
                     store.db.execute(
-                        """UPDATE sale_reminders SET phase='expired' WHERE owner=? AND sale_id=?
+                        """UPDATE sale_reminders SET phase='expired' WHERE owner=? AND calendar_owner=? AND sale_id=?
                            AND revision=? AND minutes=?""", key)
                 elif due:
                     candidates.append(Reminder(sale, minutes))
@@ -99,18 +108,19 @@ def claim(store, owner, now):
         result = min(candidates, key=lambda x: (x.sale.opens_at, x.minutes, x.sale.id))
         store.db.execute(
             """UPDATE sale_reminders SET phase='sending',attempts=attempts+1
-               WHERE owner=? AND sale_id=? AND revision=? AND minutes=? AND phase='pending'""",
-            (owner, result.sale.id, result.sale.revision, result.minutes))
+               WHERE owner=? AND calendar_owner=? AND sale_id=? AND revision=? AND minutes=? AND phase='pending'""",
+            (owner, calendar_owner, result.sale.id, result.sale.revision, result.minutes))
         return result
 
 
-def finish(store, owner, reminder, outcome):
+def finish(store, owner, reminder, outcome, *, calendar_owner=None):
+    calendar_owner = owner if calendar_owner is None else calendar_owner
     if not isinstance(outcome, Outcome):
         raise ValueError("invalid outcome")
-    key = (owner, reminder.sale.id, reminder.sale.revision, reminder.minutes)
+    key = (owner, calendar_owner, reminder.sale.id, reminder.sale.revision, reminder.minutes)
     with store.transaction():
         row = store.db.execute(
-            """SELECT attempts FROM sale_reminders WHERE owner=? AND sale_id=?
+            """SELECT attempts FROM sale_reminders WHERE owner=? AND calendar_owner=? AND sale_id=?
                AND revision=? AND minutes=? AND phase='sending'""", key).fetchone()
         if row is None:
             return False
@@ -123,7 +133,7 @@ def finish(store, owner, reminder, outcome):
         else:
             phase = "uncertain"
         store.db.execute(
-            """UPDATE sale_reminders SET phase=? WHERE owner=? AND sale_id=?
+            """UPDATE sale_reminders SET phase=? WHERE owner=? AND calendar_owner=? AND sale_id=?
                AND revision=? AND minutes=?""", (phase, *key))
         return True
 
@@ -143,6 +153,6 @@ def clear(store, owner, identity, revision, *, same_time):
             """UPDATE sale_reminders SET revision=?,
                phase=CASE WHEN phase='pending' THEN 'disabled'
                           WHEN phase='sending' THEN 'uncertain' ELSE phase END
-               WHERE owner=? AND sale_id=?""", (revision, owner, identity))
+               WHERE calendar_owner=? AND sale_id=?""", (revision, owner, identity))
     else:
-        store.db.execute("DELETE FROM sale_reminders WHERE owner=? AND sale_id=?", (owner, identity))
+        store.db.execute("DELETE FROM sale_reminders WHERE calendar_owner=? AND sale_id=?", (owner, identity))

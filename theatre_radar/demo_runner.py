@@ -28,7 +28,100 @@ def _stamp(value):
     return _utc(value).isoformat(timespec="microseconds")
 
 
-class DemoRunner:
+class Runtime:
+    """Shared persistent polling and cooldown behavior for trusted runtimes."""
+    _runtime_table = "demo_runtime"
+
+    def status(self):
+        return self.store.db.execute(
+            f"SELECT cursor,cursor_at,phase,not_before FROM {self._runtime_table} WHERE singleton=1"
+        ).fetchone()
+
+    def _ready(self, now):
+        _, _, phase, until = self.status()
+        return phase == "ready" and (until is None or until <= _stamp(now))
+
+    def _cooldown(self, seconds):
+        return (_stamp(_utc(self.clock())+timedelta(seconds=seconds))
+                if seconds <= MAX_COOLDOWN else FOREVER)
+
+    def _set(self, phase, until=None):
+        with self.store.transaction():
+            self.store.db.execute(
+                f"UPDATE {self._runtime_table} SET phase=?,not_before=? WHERE singleton=1",
+                (phase, until))
+
+    def _call(self, method, params):
+        # Record the call boundary before possible network I/O. A process
+        # interruption leaves an explicit hold rather than losing Retry-After.
+        with self.store.transaction():
+            if not self._ready(self.clock()):
+                raise OSError("Telegram runner on hold")
+            self._set("inflight")
+        try:
+            reply = self.transport(method, params)
+        except OSError:
+            self._set("ready", self._cooldown(FAILURE_DELAY))
+            raise OSError("Telegram request unavailable") from None
+        doc = _document(reply)
+        if doc is None:
+            if isinstance(reply, Reply) and reply.status in (401, 403, 409, 429):
+                self._set("held")
+            else:
+                self._set("ready", self._cooldown(FAILURE_DELAY))
+            return reply
+        code = doc.get("error_code")
+        if reply.status == 429:
+            delay = _mapping(doc.get("parameters")).get("retry_after")
+            if doc.get("ok") is False and code == 429 and _integer(delay, 1):
+                self._set("ready", self._cooldown(delay))
+            else:
+                self._set("held")
+        elif reply.status in (401, 403, 409):
+            self._set("held")
+        elif reply.status == 200 and doc.get("ok") is True:
+            self._set("ready")
+            if method == "getUpdates" and doc.get("result") == []:
+                self._empty = True
+        else:
+            self._set("ready", self._cooldown(FAILURE_DELAY))
+        return reply
+
+    def _checkpoint(self, cursor):
+        self.store.db.execute(
+            f"UPDATE {self._runtime_table} SET cursor=?,cursor_at=? WHERE singleton=1",
+            (cursor, _stamp(self.clock()) if cursor is not None else None))
+
+    def step(self):
+        """One bounded batch, no sleep or hidden retries; caller schedules steps."""
+        now = _utc(self.clock())
+        if not self._ready(now):
+            return ()
+        cursor, cursor_at, _, _ = self.status()
+        # Telegram may restart update numbering after a week of inactivity.
+        # Avoid acknowledging new, lower IDs with a long-abandoned offset.
+        if cursor is not None and not (
+                timedelta(0) <= now-datetime.fromisoformat(cursor_at) < OFFSET_AGE):
+            with self.store.transaction():
+                self._checkpoint(None)
+            cursor = None
+        self._empty = False
+        _, results = self.api.poll(cursor, now, timeout=10,
+                                   checkpoint=self._checkpoint, limit=self.batch_limit)
+        if self._empty and not results:
+            with self.store.transaction():
+                self._checkpoint(None)
+        if any(result.outcome != Outcome.DELIVERED for result in results):
+            # Protocol-level errors can occur even after valid HTTP 200.
+            # Do not shorten or clear a provider-imposed hold.
+            if self._ready(self.clock()):
+                self._set("ready", self._cooldown(FAILURE_DELAY))
+        if self._ready(self.clock()):
+            results += self._reminder()
+        return results
+
+
+class DemoRunner(Runtime):
     """Bind the database to one bot identity and private owner; inject transport.
 
     The bot identity is its non-secret numeric ID, not its token. A future
@@ -74,94 +167,10 @@ class DemoRunner:
             if existing is None and admin_bot is not None:
                 self.store.db.execute("INSERT INTO demo_role_binding VALUES (1,?)", expected)
 
-    def status(self):
-        return self.store.db.execute(
-            "SELECT cursor,cursor_at,phase,not_before FROM demo_runtime WHERE singleton=1"
-        ).fetchone()
-
-    def _ready(self, now):
-        _, _, phase, until = self.status()
-        return phase == "ready" and (until is None or until <= _stamp(now))
-
-    def _cooldown(self, seconds):
-        return (_stamp(_utc(self.clock())+timedelta(seconds=seconds))
-                if seconds <= MAX_COOLDOWN else FOREVER)
-
-    def _set(self, phase, until=None):
-        with self.store.transaction():
-            self.store.db.execute(
-                "UPDATE demo_runtime SET phase=?,not_before=? WHERE singleton=1",
-                (phase, until))
-
-    def _call(self, method, params):
-        # Record the call boundary before possible network I/O. A process
-        # interruption leaves an explicit hold rather than losing Retry-After.
-        with self.store.transaction():
-            if not self._ready(self.clock()):
-                raise OSError("Telegram runner on hold")
-            self._set("inflight")
-        try:
-            reply = self.transport(method, params)
-        except OSError:
-            self._set("ready", self._cooldown(FAILURE_DELAY))
-            raise OSError("Telegram request unavailable") from None
-        doc = _document(reply)
-        if doc is None:
-            if isinstance(reply, Reply) and reply.status in (401, 403, 409, 429):
-                self._set("held")
-            else:
-                self._set("ready", self._cooldown(FAILURE_DELAY))
-            return reply
-        code = doc.get("error_code")
-        if reply.status == 429:
-            delay = _mapping(doc.get("parameters")).get("retry_after")
-            if doc.get("ok") is False and code == 429 and _integer(delay, 1):
-                self._set("ready", self._cooldown(delay))
-            else:
-                self._set("held")
-        elif reply.status in (401, 403, 409):
-            self._set("held")
-        elif reply.status == 200 and doc.get("ok") is True:
-            self._set("ready")
-            if method == "getUpdates" and doc.get("result") == []:
-                self._empty = True
-        else:
-            self._set("ready", self._cooldown(FAILURE_DELAY))
-        return reply
-
-    def _checkpoint(self, cursor):
-        self.store.db.execute(
-            "UPDATE demo_runtime SET cursor=?,cursor_at=? WHERE singleton=1",
-            (cursor, _stamp(self.clock()) if cursor is not None else None))
-
-    def step(self):
-        """One bounded batch, no sleep or hidden retries; caller schedules steps."""
-        now = _utc(self.clock())
-        if not self._ready(now):
+    def _reminder(self):
+        reminder = rem.claim(self.store, str(self.bot.owner), self.clock())
+        if reminder is None:
             return ()
-        cursor, cursor_at, _, _ = self.status()
-        # Telegram may restart update numbering after a week of inactivity.
-        # Avoid acknowledging new, lower IDs with a long-abandoned offset.
-        if cursor is not None and not (
-                timedelta(0) <= now-datetime.fromisoformat(cursor_at) < OFFSET_AGE):
-            with self.store.transaction():
-                self._checkpoint(None)
-            cursor = None
-        self._empty = False
-        _, results = self.api.poll(cursor, now, timeout=10,
-                                   checkpoint=self._checkpoint, limit=self.batch_limit)
-        if self._empty and not results:
-            with self.store.transaction():
-                self._checkpoint(None)
-        if any(result.outcome != Outcome.DELIVERED for result in results):
-            # Protocol-level errors can occur even after valid HTTP 200.
-            # Do not shorten or clear a provider-imposed hold.
-            if self._ready(self.clock()):
-                self._set("ready", self._cooldown(FAILURE_DELAY))
-        if self._ready(self.clock()):
-            reminder = rem.claim(self.store, str(self.bot.owner), self.clock())
-            if reminder is not None:
-                result = self.api.send(Panel(rem.message(reminder)))
-                rem.finish(self.store, str(self.bot.owner), reminder, result.outcome)
-                results += (result,)
-        return results
+        result = self.api.send(Panel(rem.message(reminder)))
+        rem.finish(self.store, str(self.bot.owner), reminder, result.outcome)
+        return (result,)
