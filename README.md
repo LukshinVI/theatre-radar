@@ -58,7 +58,7 @@ The consolidated inventory contract and in-memory state machine are implemented 
 python -m unittest discover -v
 ```
 
-The offline suite covers inventory validation, in-memory state, conservative seat adjacency and one-shot connectivity diagnostics. The latest local run passed 29 test methods, including parameterized subtests. The initial remote CI run succeeded ([run 1](../../actions/runs/47499394941)); the expanded suite is pending remote verification. See [inventory contract](docs/inventory-contract.md), [seat adjacency](docs/seat-adjacency.md), [connectivity diagnostics](docs/connectivity.md) and [synthetic benchmark](benchmarks/README.md). Live provider adapters, persistent state and notifications are not yet implemented. Production readiness requires verified live inventory, permitted access, target-host resource measurements and recovery tests.
+The offline suite covers inventory validation, in-memory state, conservative seat adjacency and one-shot connectivity diagnostics. The latest local run passed 29 test methods, including parameterized subtests. The initial remote CI run succeeded ([run 1](../../actions/runs/47499394941)); the expanded suite also passed ([run 2](../../actions/runs/47499789790)). See [inventory contract](docs/inventory-contract.md), [seat adjacency](docs/seat-adjacency.md), [connectivity diagnostics](docs/connectivity.md) and [synthetic benchmark](benchmarks/README.md). Live provider adapters, persistent state and notifications are not yet implemented. Production readiness requires verified live inventory, permitted access, target-host resource measurements and recovery tests.
 
 ## License
 

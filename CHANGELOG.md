@@ -12,4 +12,5 @@
 - Add conservative seat-pair adjacency with explicit confidence and layout revision checks.
 - Add bounded one-shot connectivity diagnostics with mocked transport tests.
 - Record initial synthetic geometry CPU measurements.
-- Live inventory validation and expanded remote CI verification remain pending.
+- Verify expanded offline suite in GitHub Actions (run 2).
+- Live inventory validation remains pending.
