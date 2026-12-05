@@ -1,0 +1,139 @@
+"""Deterministic matching over normalized, provider-scoped catalog records."""
+from dataclasses import dataclass
+from datetime import datetime
+import unicodedata
+
+
+def normalize(value: str) -> str:
+    """Normalize spelling, not identity. No fuzzy matching or transliteration."""
+    value = unicodedata.normalize("NFKC", value).casefold().replace("ё", "е")
+    for mark in '«»“”"':
+        value = value.replace(mark, "")
+    return " ".join(value.split())
+
+
+@dataclass(frozen=True)
+class Person:
+    id: str
+    names: tuple[str, ...]
+
+
+def resolve_person(name: str, people: tuple[Person, ...]) -> str | None:
+    query = normalize(name)
+    if not query:
+        return None
+    ids = {p.id for p in people if any(normalize(n) == query for n in p.names)}
+    return next(iter(ids)) if len(ids) == 1 else None
+
+
+@dataclass(frozen=True)
+class Credit:
+    person_id: str
+    role: str
+
+
+@dataclass(frozen=True)
+class Production:
+    id: str
+    theatre_id: str
+    work_id: str
+    title: str
+    credits: tuple[Credit, ...] = ()
+    genre: str | None = None
+    city: str | None = None
+
+
+@dataclass(frozen=True)
+class Performance:
+    source: str
+    id: str
+    production_id: str
+    starts_at: datetime
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return self.source, self.id
+
+
+@dataclass(frozen=True)
+class Subscription:
+    id: str
+    production_id: str | None = None
+    theatre_id: str | None = None
+    work_id: str | None = None
+    person_id: str | None = None
+    role: str | None = None
+    genre: str | None = None
+    city: str | None = None
+    weekdays: frozenset[int] | None = None
+    from_at: datetime | None = None
+    until_at: datetime | None = None
+    enabled: bool = True
+
+    def __post_init__(self):
+        if not any((self.production_id, self.theatre_id, self.work_id, self.person_id,
+                    self.genre, self.city)):
+            raise ValueError("subscription requires a catalog selector")
+        if self.role and not self.person_id:
+            raise ValueError("role requires person identity")
+        if self.weekdays is not None and not self.weekdays <= frozenset(range(7)):
+            raise ValueError("invalid weekday")
+        for value in (self.from_at, self.until_at):
+            if value is not None and value.utcoffset() is None:
+                raise ValueError("date bounds must be timezone aware")
+        if self.from_at and self.until_at and self.from_at >= self.until_at:
+            raise ValueError("invalid date window")
+
+    def matches(self, production: Production, performance: Performance,
+                now: datetime) -> bool:
+        if not self.enabled or performance.production_id != production.id:
+            return False
+        start = performance.starts_at
+        if start.utcoffset() is None or now.utcoffset() is None or start <= now:
+            return False
+        for expected, actual in (
+            (self.production_id, production.id), (self.theatre_id, production.theatre_id),
+            (self.work_id, production.work_id), (self.genre, production.genre),
+            (self.city, production.city),
+        ):
+            if expected is not None and expected != actual:
+                return False
+        if self.person_id is not None and not any(
+            c.person_id == self.person_id and (self.role is None or c.role == self.role)
+            for c in production.credits
+        ):
+            return False
+        return (
+            (self.weekdays is None or start.weekday() in self.weekdays)
+            and (self.from_at is None or start >= self.from_at)
+            and (self.until_at is None or start < self.until_at)
+        )
+
+
+def monitoring_plan(productions: tuple[Production, ...],
+                    performances: tuple[Performance, ...],
+                    subscriptions: tuple[Subscription, ...],
+                    now: datetime) -> dict[tuple[str, str], frozenset[str]]:
+    """One check per source/performance; retain matching subscription IDs."""
+    by_id = {}
+    for p in productions:
+        if p.id in by_id and by_id[p.id] != p:
+            raise ValueError("conflicting production identity")
+        by_id[p.id] = p
+    if len({s.id for s in subscriptions}) != len(subscriptions):
+        raise ValueError("duplicate subscription identity")
+    seen = {}
+    plan = {}
+    for p in performances:
+        if p.key in seen:
+            if seen[p.key] != p:
+                raise ValueError("conflicting performance identity")
+            continue
+        seen[p.key] = p
+        production = by_id.get(p.production_id)
+        if production is None:
+            continue
+        matches = frozenset(s.id for s in subscriptions if s.matches(production, p, now))
+        if matches:
+            plan[p.key] = matches
+    return plan
