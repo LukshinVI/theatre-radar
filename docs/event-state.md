@@ -9,3 +9,5 @@ Subscription edits, creation, pause/resume and deletion reevaluate available fre
 The five-minute freshness window is provisional and based on trusted normalized observation timestamps, not provider freshness evidence. The internal pending reader excludes expired or started events; acknowledgement is a synthetic test operation guarded by intent revision, not a send lease or exactly-once Telegram delivery guarantee. No external dispatcher exists. Purchase links, verified full prices and reliable adjacency provenance are still required before user-facing messages.
 
 The initial implementation uses a single-writer SQLite connection; reconciliation scans subscribed owners and retained events. The 5 MB event document and 20,000 recipient-option bounds are local engineering safeguards. Retention/compaction, realistic load profiles, worker leases, retries, uncertain delivery handling, authenticated transport, host isolation and backup recovery are still deployment blockers.
+
+See [durable offline delivery lifecycle](delivery.md) for the later v5 simulated lease and outcome layer. The synthetic acknowledgement helper is not a live dispatcher.
