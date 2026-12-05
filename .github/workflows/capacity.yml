@@ -1,0 +1,31 @@
+name: Synthetic capacity
+on:
+  push:
+    paths:
+      - 'benchmarks/capacity.py'
+      - 'theatre_radar/**'
+      - 'tests/loopback_fixture.py'
+      - '.github/workflows/capacity.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run isolated synthetic profiles
+        run: |
+          python -m benchmarks.capacity --performances 20 --subscriptions 20 --seats 500
+          python -m benchmarks.capacity --performances 100 --subscriptions 100 --seats 500
+          python -m benchmarks.capacity --performances 500 --subscriptions 1000 --seats 500
+          python -m benchmarks.capacity --performances 1000 --subscriptions 10000 --seats 500
+          python -m benchmarks.capacity --performances 20 --subscriptions 20 --seats 1500
