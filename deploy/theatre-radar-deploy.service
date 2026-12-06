@@ -1,0 +1,24 @@
+[Unit]
+Description=Theatre Radar approved demo deployment
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/usr/local/lib/theatre-radar-cd
+ExecStart=/usr/bin/python3 -B -E -s -m deploy.host_update
+RuntimeDirectory=theatre-radar-deploy
+RuntimeDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=900
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/opt/theatre-radar-releases /var/lib/theatre-radar-deploy /run/theatre-radar-deploy
+NoNewPrivileges=true
+CPUQuota=50%
+MemoryMax=512M
+TasksMax=16
+LimitCORE=0
