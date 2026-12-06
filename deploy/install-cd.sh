@@ -11,6 +11,7 @@ releases=/opt/theatre-radar-releases
 legacy=/opt/theatre-radar
 dropin=/etc/systemd/system/theatre-radar-demo.service.d
 [[ "$(git -C "$legacy" rev-parse HEAD)" == 92290ccd78b32ff8d7be77480d3f11cfb836f301 ]]
+[[ -z "$(git -C "$legacy" status --porcelain --untracked-files=no)" ]]
 [[ "$(stat -c '%u:%a' "$legacy")" == 0:755 && ! -L "$legacy" ]]
 systemctl is-active --quiet theatre-radar-demo.service
 systemctl is-enabled --quiet theatre-radar-demo.service
@@ -18,6 +19,20 @@ for path in "$base" "$state" "$releases" "$dropin/50-cd.conf" \
     /etc/systemd/system/theatre-radar-deploy.service /etc/systemd/system/theatre-radar-deploy.timer; do
     [[ ! -e "$path" && ! -L "$path" ]] || { echo "Existing CD path; inspect before retrying."; exit 2; }
 done
+armed=0
+cleanup() {
+    rc=$?
+    if [[ "$rc" != 0 && "$armed" == 0 ]]; then
+        set +e
+        rm -f -- "$dropin/50-cd.conf" /etc/systemd/system/theatre-radar-deploy.service /etc/systemd/system/theatre-radar-deploy.timer
+        rm -rf -- "$base" "$state" "$releases"
+        rmdir -- "$dropin" 2>/dev/null || true
+        systemctl daemon-reload
+        echo "CD bootstrap failed before timer activation; original application unchanged."
+    fi
+    return "$rc"
+}
+trap cleanup EXIT
 install -d -m 0755 "$base/deploy" "$releases"
 install -d -m 0700 "$state"
 install -m 0644 release_gate.py host_update.py state_snapshot.py "$base/deploy/"
@@ -44,6 +59,7 @@ install -m 0644 cd-guard.conf "$dropin/50-cd.conf"
 install -m 0644 theatre-radar-deploy.service theatre-radar-deploy.timer /etc/systemd/system/
 systemctl daemon-reload
 systemd-analyze verify theatre-radar-demo.service theatre-radar-deploy.service theatre-radar-deploy.timer
+armed=1
 systemctl enable --now theatre-radar-deploy.timer
 systemctl is-active theatre-radar-demo.service
 systemctl is-active theatre-radar-deploy.timer
