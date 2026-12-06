@@ -43,7 +43,7 @@ jobs:
       - name: Install development checks
         run: python -m pip install -r requirements-dev.txt
       - name: Static checks
-        run: python -m ruff check --select E9,F theatre_radar tests benchmarks
+        run: python -m ruff check --select E9,F theatre_radar tests benchmarks deploy
       - name: Branch coverage gate
         run: |
           python -m coverage run --branch --source=theatre_radar -m unittest discover
