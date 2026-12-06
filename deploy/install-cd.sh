@@ -3,7 +3,7 @@
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 077
-[[ "$(id -u)" == 0 ]]
+[[ "$(id -u)" == 0 && -t 0 ]]
 cd -- "$(dirname -- "$0")"
 base=/usr/local/lib/theatre-radar-cd
 state=/var/lib/theatre-radar-deploy
