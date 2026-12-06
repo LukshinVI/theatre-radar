@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 
-from release_gate import Denied, authorize, parse_request
+from deploy.release_gate import Denied, authorize, parse_request
 
 REPO = "LukshinVI/theatre-radar"
 API = "https://api.github.com/repos/" + REPO
@@ -147,9 +147,8 @@ def request(last):
         raise Denied("invalid request file")
     raw = base64.b64decode(item["content"].replace("\n", ""), validate=True)
     # A previously consumed sequence is a no-op, not another activation.
-    try:
-        candidate = parse_request(raw, last)
-    except Denied:
+    candidate = parse_request(raw, 0)
+    if candidate.sequence <= last:
         return None
     protected_policy(api("/rules/branches/main"), True)
     protected_policy(api("/rules/branches/deploy-demo"), False)
@@ -389,18 +388,17 @@ def cycle():
         try:
             unpack(fetch(ARCHIVE + req.sha, MAX_ARCHIVE), stage, req.sha)
             candidate_test(stage)
-            if new.exists():
-                raise Failure("release path already exists")
-            # Move only the reviewed candidate directory, not the controller.
-            os.rename(stage, new)
-            sync_dir(RELEASES)
         except Exception:
             atomic_json(STATE, {"sequence": req.sequence, "sha": state["sha"], "status": "rejected"})
             raise
-    # Revalidate the exact approval after the potentially lengthy preflight.
-    if request(state["sequence"]) != req:
-        shutil.rmtree(new)
-        raise Failure("approval changed during preflight")
+        # Revalidate the exact approval after the potentially lengthy preflight.
+        if request(state["sequence"]) != req:
+            raise Failure("approval changed during preflight")
+        if new.exists():
+            raise Failure("release path already exists")
+        # Move only the reviewed candidate directory, not the controller.
+        os.rename(stage, new)
+        sync_dir(RELEASES)
     result = activate(req, previous, state["sha"], new)
     prune({active_target(), previous, new})
     return "activated " + req.sha if result else "rolled back " + req.sha
