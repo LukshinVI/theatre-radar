@@ -412,6 +412,9 @@ def cycle():
     private_dir(RUN, 0o700)
     flush_report()
     if PENDING.exists():
+        ctl("stop", UNIT)
+        if not stopped():
+            raise Failure("interrupted service did not stop")
         if not (ROOT / "interruption-reported").exists():
             pending = json.loads(PENDING.read_text(encoding="utf-8"))
             if not HEX.fullmatch(pending["sha"]):
