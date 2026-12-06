@@ -1,9 +1,12 @@
+import base64
+import fcntl
 import io
+import json
 from pathlib import Path
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from deploy import host_update as host
 from deploy.release_gate import Denied, Request
@@ -111,3 +114,44 @@ class HostUpdateTests(unittest.TestCase):
         self.assertIn(("switch", old), events)
         self.assertNotIn("clear", events)
         self.assertEqual(events.count("start"), 1)
+
+    def test_consumed_manifest_does_not_fetch_runs(self):
+        manifest = json.dumps({"schema": 1, "scope": "demo", "sequence": 1,
+                               "sha": self.sha}).encode()
+        response = {"type": "file", "encoding": "base64", "size": len(manifest),
+                    "content": base64.b64encode(manifest).decode()}
+        with patch.object(host, "api", side_effect=[{"commit": {"sha": "b" * 40}}, response]) as api:
+            self.assertIsNone(host.request(1))
+            self.assertEqual(api.call_count, 2)
+
+    def test_candidate_has_no_network_or_live_state(self):
+        with patch.object(host, "command") as command:
+            host.isolated(["/usr/bin/python3", "-m", "unittest"], working=Path("/candidate"))
+        args = command.call_args.args[0]
+        self.assertIn("--property=DynamicUser=yes", args)
+        self.assertIn("--property=PrivateNetwork=yes", args)
+        self.assertIn("--property=ProtectSystem=strict", args)
+        self.assertIn("--property=InaccessiblePaths=/etc/theatre-radar-demo "
+                      + str(host.LIVE) + " " + str(host.ROOT), args)
+        self.assertNotIn("--property=User=root", args)
+
+    def test_concurrent_controller_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with (root / "controller.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with patch.multiple(host, ROOT=root, private_dir=Mock(), cycle=Mock()), \
+                        patch.object(host.os, "geteuid", return_value=0), \
+                        patch.object(host.os, "umask"), patch("builtins.print"):
+                    self.assertEqual(host.main(), 2)
+                    host.cycle.assert_not_called()
+
+    def test_status_record_contains_only_fixed_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record = Path(tmp) / "report.json"
+            with patch.object(host, "REPORT", record), patch.object(host, "flush_report") as send:
+                host.report(self.sha, "success", "Demo update active; local health passed")
+                send.assert_called_once_with()
+            self.assertEqual(json.loads(record.read_text()), {
+                "sha": self.sha, "state": "success",
+                "description": "Demo update active; local health passed"})
