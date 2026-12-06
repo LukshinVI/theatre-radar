@@ -1,4 +1,5 @@
 """Trusted offline state inspection, executed only as the demo account."""
+from contextlib import closing
 import os
 from pathlib import Path
 import shutil
@@ -30,9 +31,9 @@ def inspect(mode):
             continue
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
             raise ValueError("invalid database sidecar")
-    with sqlite3.connect("file:" + str(LIVE / "demo.sqlite") + "?mode=ro", uri=True, timeout=5) as db:
+    with closing(sqlite3.connect("file:" + str(LIVE / "demo.sqlite") + "?mode=ro", uri=True, timeout=5)) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        phase = db.execute("SELECT phase FROM enrollment_runtime WHERE id=1").fetchone()
+        phase = db.execute("SELECT phase FROM enrollment_runtime WHERE singleton=1").fetchone()
         pages = db.execute("PRAGMA page_count").fetchone()[0]
         size = db.execute("PRAGMA page_size").fetchone()[0]
         if version != SCHEMA or phase != ("ready",) or pages * size > MAX:
@@ -46,7 +47,7 @@ def inspect(mode):
             raise ValueError("unfinished delivery")
         with tempfile.TemporaryDirectory() as tmp:
             snapshot = Path(tmp) / "snapshot.sqlite"
-            with sqlite3.connect(snapshot) as out:
+            with closing(sqlite3.connect(snapshot)) as out:
                 db.backup(out)
                 if out.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                     raise ValueError("invalid snapshot")
