@@ -16,7 +16,6 @@ import sys
 import tarfile
 import tempfile
 import time
-import urllib.error
 import urllib.request
 
 from deploy.release_gate import Denied, authorize, parse_request
@@ -34,6 +33,9 @@ CURRENT = RELEASES / "current"
 PENDING = ROOT / "pending.json"
 STATE = ROOT / "state.json"
 ALLOW = RUN / "allow-start"
+REPORT = ROOT / "report.json"
+STATUS_TOKEN = ROOT / "status-token"
+CONTEXT = "theatre-radar/demo-cd"
 SCHEMA = 13  # No automatic schema migrations or database rewinds.
 MAX_ARCHIVE = 16 * 1024**2
 MAX_TREE = 64 * 1024**2
@@ -112,6 +114,45 @@ def read_state():
             or value["status"] not in ("installed", "success", "rejected", "rolled-back")):
         raise Failure("invalid controller state")
     return value
+
+
+def flush_report():
+    if not REPORT.exists():
+        return
+    value = json.loads(REPORT.read_text(encoding="utf-8"))
+    if (set(value) != {"sha", "state", "description"} or not HEX.fullmatch(value["sha"])
+            or value["state"] not in ("pending", "success", "error", "failure")
+            or value["description"] not in (
+                "Approved demo update in progress", "Demo update active; local health passed",
+                "Demo update rolled back; previous code healthy", "Demo update rejected or failed",
+                "Interrupted activation; manual recovery required", "Controller installed; baseline unchanged")):
+        raise Failure("invalid status record")
+    info = STATUS_TOKEN.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+        raise Failure("invalid status credential file")
+    with STATUS_TOKEN.open("rb") as stream:
+        token = stream.read(513).decode("ascii").strip()
+    if not re.fullmatch(r"github_pat_[A-Za-z0-9_]{20,250}", token):
+        raise Failure("invalid status credential format")
+    data = json.dumps({"state": value["state"], "context": CONTEXT,
+                       "description": value["description"]}).encode()
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    req = urllib.request.Request(API + "/statuses/" + value["sha"], data=data,
+                                 headers={"Authorization": "Bearer " + token,
+                                          "Accept": "application/vnd.github+json",
+                                          "Content-Type": "application/json",
+                                          "User-Agent": "theatre-radar-demo-updater/1"},
+                                 method="POST")
+    with opener.open(req, timeout=15) as response:
+        if response.status != 201:
+            raise Failure("status not accepted")
+    REPORT.unlink()
+    sync_dir(ROOT)
+
+
+def report(sha, state, description):
+    atomic_json(REPORT, {"sha": sha, "state": state, "description": description})
+    flush_report()
 
 
 def protected_policy(rules, main):
@@ -322,12 +363,13 @@ def start_checked():
 
 def clear_pending():
     PENDING.unlink()
+    (ROOT / "interruption-reported").unlink(missing_ok=True)
     sync_dir(ROOT)
 
 
 def activate(req, previous, old_sha, new):
     """On failure keep the current database, never replay a private delivery."""
-    atomic_json(PENDING, {"sequence": req.sequence, "old": str(previous), "new": str(new)})
+    atomic_json(PENDING, {"sequence": req.sequence, "sha": req.sha, "old": str(previous), "new": str(new)})
     try:
         ctl("stop", UNIT)
         if not stopped() or not ready():
@@ -368,8 +410,17 @@ def cycle():
     private_dir(ROOT, 0o700)
     private_dir(RELEASES, 0o755)
     private_dir(RUN, 0o700)
-    if PENDING.exists() or ALLOW.exists():
+    flush_report()
+    if PENDING.exists():
+        if not (ROOT / "interruption-reported").exists():
+            pending = json.loads(PENDING.read_text(encoding="utf-8"))
+            if not HEX.fullmatch(pending["sha"]):
+                raise Failure("invalid interruption record")
+            report(pending["sha"], "error", "Interrupted activation; manual recovery required")
+            atomic_json(ROOT / "interruption-reported", {"reported": True})
         raise Failure("interrupted activation; operator recovery required")
+    if ALLOW.exists():
+        raise Failure("unexpected start allowance")
     state = read_state()
     req = request(state["sequence"])
     if req is None:
@@ -381,7 +432,9 @@ def cycle():
         raise Failure("insufficient free disk")
     if req.sha == state["sha"]:
         atomic_json(STATE, {"sequence": req.sequence, "sha": state["sha"], "status": "success"})
+        report(req.sha, "success", "Demo update active; local health passed")
         return "already active"
+    report(req.sha, "pending", "Approved demo update in progress")
     new = RELEASES / ("release-" + req.sha)
     with tempfile.TemporaryDirectory(prefix="stage-", dir=RELEASES) as tmp:
         stage = Path(tmp)
@@ -390,18 +443,32 @@ def cycle():
             candidate_test(stage)
         except Exception:
             atomic_json(STATE, {"sequence": req.sequence, "sha": state["sha"], "status": "rejected"})
+            report(req.sha, "error", "Demo update rejected or failed")
             raise
         # Revalidate the exact approval after the potentially lengthy preflight.
         if request(state["sequence"]) != req:
+            report(req.sha, "error", "Demo update rejected or failed")
             raise Failure("approval changed during preflight")
         if new.exists():
-            raise Failure("release path already exists")
+            private_dir(new, 0o755)
+            if new == active_target():
+                raise Failure("candidate unexpectedly active")
+            shutil.rmtree(new)
         # Move only the reviewed candidate directory, not the controller.
         os.rename(stage, new)
         sync_dir(RELEASES)
-    result = activate(req, previous, state["sha"], new)
-    prune({active_target(), previous, new})
-    return "activated " + req.sha if result else "rolled back " + req.sha
+    try:
+        result = activate(req, previous, state["sha"], new)
+    except Exception:
+        report(req.sha, "error", "Demo update rejected or failed")
+        raise
+    if result:
+        report(req.sha, "success", "Demo update active; local health passed")
+        prune({active_target(), previous})
+        return "activated " + req.sha
+    report(req.sha, "failure", "Demo update rolled back; previous code healthy")
+    prune({active_target(), previous})
+    return "rolled back " + req.sha
 
 
 def main():
@@ -412,7 +479,21 @@ def main():
         private_dir(ROOT, 0o700)
         with (ROOT / "controller.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            print("Demo CD:", cycle(), flush=True)
+            if sys.argv[1:] == ["--verify"]:
+                private_dir(RELEASES, 0o755)
+                state = read_state()
+                for name in ("main", "deploy-demo"):
+                    if api("/branches/" + name).get("protected") is not True:
+                        raise Denied("branch is not protected")
+                    protected_policy(api("/rules/branches/" + name), name == "main")
+                if request(state["sequence"]) is not None or not running() or not ready():
+                    raise Failure("bootstrap baseline not ready")
+                report(state["sha"], "success", "Controller installed; baseline unchanged")
+                print("Demo CD baseline verified", flush=True)
+            elif not sys.argv[1:]:
+                print("Demo CD:", cycle(), flush=True)
+            else:
+                raise Failure("invalid controller arguments")
         return 0
     except Exception as exc:
         # Never log exception bodies, command output, config, SQLite or HTTP content.
